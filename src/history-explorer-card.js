@@ -6,17 +6,19 @@ import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
 import { vertline_plugin } from "./history-chart-vline.js";
-import { minmax_plugin } from "./history-chart-minmax.js";
+import { minmax_plugin, reveal_plugin, startReveal } from "./history-chart-minmax.js";
 import { ICONS, svgString, CARD_STYLE, chipsHtml, createMinMax } from "./history-ui.js";
+import { initCompare, updateCompare } from "./history-compare.js";
+import { exportImage } from "./history-export-image.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
-import { stateColors, stateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
+import { stateColors, stateColorsDark, modernStateColors, modernStateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import "./history-info-panel.js"
 
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.57';
+const Version = '1.0.58';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -154,6 +156,7 @@ export class HistoryCardState {
         this.state.updateCanvas  = null;
         this.state.loading       = false;
         this.state.zoomMode      = false;
+        this.state.zoomStack     = [];
         this.state.altGraph      = null;
         this.state.autoScroll    = false;
 
@@ -385,8 +388,13 @@ export class HistoryCardState {
     {
         this.state.zoomMode = !this.state.zoomMode;
 
-        for( let i of this.ui.zoomButton )
-            if( i ) i.style.backgroundColor = this.state.zoomMode ? this.ui.darkMode ? '#ffffff3a' : '#0000003a' : '#0000';
+        for( let i of this.ui.zoomButton ) {
+            if( !i ) continue;
+            if( this.pconfig.modernStyle )
+                i.setAttribute('aria-pressed', String(this.state.zoomMode));
+            else
+                i.style.backgroundColor = this.state.zoomMode ? this.ui.darkMode ? '#ffffff3a' : '#0000003a' : '#0000';
+        }
 
         if( panstate.overlay ) {
             panstate.overlay.remove();
@@ -402,6 +410,55 @@ export class HistoryCardState {
     incZoom()
     {
         this.incZoomStep();
+    }
+
+    pushZoomState()
+    {
+        this.state.zoomStack.push({
+            start: this.startTime,
+            end: this.endTime,
+            hours: this.activeRange.timeRangeHours,
+            minutes: this.activeRange.timeRangeMinutes
+        });
+        if( this.state.zoomStack.length > 20 ) this.state.zoomStack.shift();
+        this.updateZoomBackButtons();
+    }
+
+    zoomBack()
+    {
+        const z = this.state.zoomStack.pop();
+        this.updateZoomBackButtons();
+        if( !z || this.state.loading ) return;
+
+        if( z.hours ) this.setTimeRange(z.hours, false); else this.setTimeRangeMinutes(z.minutes, false);
+
+        this.startTime = z.start;
+        this.endTime = z.end;
+
+        for( let g of this.graphs ) {
+            g.chart.options.scales.xAxes[0].time.unit = this.activeRange.tickStepUnit;
+            g.chart.options.scales.xAxes[0].time.stepSize = this.activeRange.tickStepSize;
+        }
+
+        this.updateAxes();
+        this.updateHistory();
+        this.state.autoScroll = moment() <= moment(this.endTime);
+    }
+
+    updateZoomBackButtons()
+    {
+        for( let i = 0; i < 2; i++ ) {
+            const b = this._this?.querySelector(`#bu_${i}`);
+            if( b ) b.hidden = !this.state.zoomStack.length;
+        }
+    }
+
+    exportImage()
+    {
+        this.menuSetVisibility(0, false);
+        this.menuSetVisibility(1, false);
+
+        exportImage(this, this._this?.config?.title ?? this._this?.config?.header);
     }
 
     timeRangeSelected(event)
@@ -1193,6 +1250,82 @@ export class HistoryCardState {
         return r;
     }
 
+    // Convert raw history rows to numeric { x (ms), y } points
+    rowsToPoints(rows, process, scale, offset)
+    {
+        const out = [];
+        for( const r of rows ) {
+            const v = this.process(r.state, process);
+            if( v === 'unavailable' || v === 'unknown' ) continue;
+            const y = v * scale;
+            if( !isFinite(y) ) continue;
+            const t = ( typeof r.last_changed === 'number' ) ? r.last_changed : moment(r.last_changed).valueOf();
+            out.push({ x: t + offset, y });
+        }
+        return out;
+    }
+
+    // Accumulating bar graph data: consumption per interval from a cumulative counter.
+    // Also used for the comparison with a previous period.
+    computeBarData(rows, entity, interval, process, m_start, m_end)
+    {
+        const n = rows.length;
+        let s = [];
+        let bcol = [];
+        if( !n ) return { s, bcol };
+
+        const scale = entity.scale ?? 1.0;
+        const netBars = entity.netBars ?? false;
+
+        const colorRange = ( entity.color && entity.color.constructor == Object ) ? entity.color : null;
+
+        let td;
+        if( interval == 0 ) td = moment.duration(10, "minute"); else
+        if( interval == 1 ) td = moment.duration(1, "hour"); else
+        if( interval == 2 ) td = moment.duration(1, "day"); else
+        if( interval == 3 ) td = moment.duration(1, "month");
+
+        let i = 0;
+        let y0 = this.process(rows[0].state, process) * 1.0;
+        let y1 = y0;
+
+        // Start time of the range, snapped to interval boundary
+        const f = ( interval <= 1 ) ? 'YYYY-MM-DDTHH[:00:00]' : ( interval <= 2 ) ? 'YYYY-MM-DDT[00:00:00]' : 'YYYY-MM-[01]T[00:00:00]';
+        let t = moment(moment(m_start).format(f));
+
+        // Search for the first state in the time range
+        while( i < n && moment(rows[i].last_changed) <= t ) {
+            y0 = this.process(rows[i++].state, process) * 1.0;
+        }
+
+        // Calculate differentials over the time range in interval sized stacks, add a half interval at the end so that the last bar doesn't jump
+        // Add them to the graph with a half interval time offset, so that the stacks align at the center of their respective intervals
+        for( ; t <= m_end + td; ) {
+            let te = moment(t).add(td);
+            y1 = y0;
+            let d = 0;
+            while( i < n && this.momentCache(rows[i].last_changed) < te ) {
+                const state = this.process(rows[i].state, process) * 1.0;
+                if( !isNaN(state) ) {
+                    if( !netBars && state < y1 ) {
+                        d += y1 - y0;
+                        y0 = state;
+                    }
+                    y1 = state;
+                }
+                i++;
+            }
+            d += y1 - y0;
+            s.push({ x: t + td / 2.0, y: d * scale});
+            if( colorRange ) 
+                bcol.push(parseColorRange(colorRange, d));
+            t = te;
+            y0 = y1;
+        }
+
+        return { s, bcol };
+    }
+
     buildChartData(result)
     {
         let m_now = moment();
@@ -1280,54 +1413,9 @@ export class HistoryCardState {
 
                     } else if( g.type == 'bar' && n > 0 ) {
 
-                        const scale = g.entities[j].scale ?? 1.0;
-                        const netBars = g.entities[j].netBars ?? false;
-
-                        const colorRange = ( g.entities[j].color && g.entities[j].color.constructor == Object ) ? g.entities[j].color : null;
-
-                        let td;
-                        if( g.interval == 0 ) td = moment.duration(10, "minute"); else
-                        if( g.interval == 1 ) td = moment.duration(1, "hour"); else
-                        if( g.interval == 2 ) td = moment.duration(1, "day"); else
-                        if( g.interval == 3 ) td = moment.duration(1, "month");
-
-                        let i = 0;
-                        let y0 = this.process(result[id][0].state, process) * 1.0;
-                        let y1 = y0;
-
-                        // Start time of the range, snapped to interval boundary
-                        const f = ( g.interval <= 1 ) ? 'YYYY-MM-DDTHH[:00:00]' : ( g.interval <= 2 ) ? 'YYYY-MM-DDT[00:00:00]' : 'YYYY-MM-[01]T[00:00:00]';
-                        let t = moment(moment(m_start).format(f));
-
-                        // Search for the first state in the time range
-                        while( i < n && moment(result[id][i].last_changed) <= t ) {
-                            y0 = this.process(result[id][i++].state, process) * 1.0;
-                        }
-
-                        // Calculate differentials over the time range in interval sized stacks, add a half interval at the end so that the last bar doesn't jump
-                        // Add them to the graph with a half interval time offset, so that the stacks align at the center of their respective intervals
-                        for( ; t <= m_end + td; ) {
-                            let te = moment(t).add(td);
-                            y1 = y0;
-                            let d = 0;
-                            while( i < n && this.momentCache(result[id][i].last_changed) < te ) {
-                                const state = this.process(result[id][i].state, process) * 1.0;
-                                if( !isNaN(state) ) {
-                                    if( !netBars && state < y1 ) {
-                                        d += y1 - y0;
-                                        y0 = state;
-                                    }
-                                    y1 = state;
-                                }
-                                i++;
-                            }
-                            d += y1 - y0;
-                            s.push({ x: t + td / 2.0, y: d * scale});
-                            if( colorRange ) 
-                                bcol.push(parseColorRange(colorRange, d));
-                            t = te;
-                            y0 = y1;
-                        }
+                        const r = this.computeBarData(result[id], g.entities[j], g.interval, process, m_start, m_end);
+                        s = r.s;
+                        bcol = r.bcol;
 
                     } else if( g.type == 'timeline' || g.type == 'arrowline' ) {
 
@@ -1408,6 +1496,16 @@ export class HistoryCardState {
 
                 g.chart.data.datasets[j].data = s;
 
+                // Full resolution samples for the range statistics (the graph data may be decimated)
+                if( g.type == 'line' && result && result.length > id ) {
+                    const rows = result[id];
+                    const process = this.buildProcessFunction(g.entities[j].process);
+                    const scale = g.entities[j].scale ?? 1.0;
+                    let pts = null;
+                    g.chart.data.datasets[j].hecRaw = () => pts ?? ( pts = this.rowsToPoints(rows, process, scale, 0) );
+                } else
+                    g.chart.data.datasets[j].hecRaw = undefined;
+
                 if( bcol.length > 0 ) {
                     g.chart.data.datasets[j].backgroundColor = bcol;
                     g.chart.data.datasets[j].borderColor = bcol;
@@ -1423,9 +1521,17 @@ export class HistoryCardState {
                 g.chart.options.scales.xAxes[0].time.min = this.startTime;
                 g.chart.options.scales.xAxes[0].time.max = this.endTime;
                 g.chart.update();
+
+                // Draw the graph progressively the first time it gets data
+                if( !g.revealed && this.pconfig.animations !== false && g.chart.data.datasets.some(d => Array.isArray(d.data) && d.data.length) ) {
+                    g.revealed = true;
+                    startReveal(g.chart);
+                }
             }
 
         }
+
+        if( this.compare?.mode ) updateCompare(this);
     }
 
 
@@ -1451,6 +1557,21 @@ export class HistoryCardState {
             return [label, moment(d[0]).format(this.i18n.styleDateTimeTooltip) + " -- " + moment(d[1]).format(this.i18n.styleDateTimeTooltip)];
         else
             return [label, moment(d[0]).format(this.i18n.styleDateTimeTooltip), moment(d[1]).format(this.i18n.styleDateTimeTooltip)];
+    }
+
+    // Shorten a timeline row label with an ellipsis so it fits in the label area
+    fitLabel(v)
+    {
+        if( typeof v !== 'string' || !v ) return v;
+        if( !this.labelCtx ) {
+            this.labelCtx = document.createElement('canvas').getContext('2d');
+            this.labelCtx.font = '12px "Helvetica Neue", Helvetica, Arial, sans-serif';
+        }
+        const max = this.pconfig.labelAreaWidth - 12;
+        if( max <= 0 || this.labelCtx.measureText(v).width <= max ) return v;
+        let s = v;
+        while( s.length > 1 && this.labelCtx.measureText(s + '…').width > max ) s = s.slice(0, -1);
+        return s.trimEnd() + '…';
     }
 
     newGraph(canvas, graphtype, datasets, config)
@@ -1559,6 +1680,7 @@ export class HistoryCardState {
                         },
                         ticks: {
                             fontColor: this.pconfig.graphLabelColor,
+                            ...( ( this.pconfig.modernStyle && ( graphtype == 'timeline' || graphtype == 'arrowline' ) ) ? { callback: (v) => this.fitLabel(v) } : {} ),
                             min: config?.ymin ?? undefined,
                             max: config?.ymax ?? undefined,
                             forceMin: config?.ymin ?? undefined,
@@ -1589,7 +1711,9 @@ export class HistoryCardState {
                         label: (item, data) => {
                             if( graphtype == 'line' || graphtype == 'bar' ) {
                                 let label = '';
-                                if( this.pconfig.tooltipShowLabel ) label = data.datasets[item.datasetIndex].name || '';
+                                const ds = data.datasets[item.datasetIndex];
+                                if( ds.isCompare ) label = ds.label || '';
+                                else if( this.pconfig.tooltipShowLabel ) label = ds.name || '';
                                 if( label ) label += ': ';
                                 const p = 10 ** this.pconfig.roundingPrecision;
                                 label += Math.round(item.yLabel * p) / p;
@@ -1654,6 +1778,10 @@ export class HistoryCardState {
                         return this.getStateColor(datasets[index].domain, datasets[index].device_class, datasets[index].entity_id, data[2]);
                     },
                     showText: true,
+                    modern: !!this.pconfig.modernStyle,
+                    trackColor: this.ui.darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.045)',
+                    hatchColor: this.ui.darkMode ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)',
+                    mutedTextColor: this.ui.darkMode ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)',
                     font: 'normal 13px "Helvetica Neue", Helvetica, Arial, sans-serif',
                     textPadding: 4,
                     arrowColor: getComputedStyle(document.body).getPropertyValue('--primary-text-color')
@@ -1670,7 +1798,7 @@ export class HistoryCardState {
                 }
             },
 
-            plugins: [vertline_plugin, minmax_plugin]
+            plugins: [vertline_plugin, minmax_plugin, reveal_plugin]
 
         });
 
@@ -1861,7 +1989,10 @@ export class HistoryCardState {
 
             event.target?.setPointerCapture(event.pointerId);
 
-            if( !this.state.zoomMode ) {            
+            // Ctrl + drag selects an area to zoom into, without switching the zoom mode on
+            panstate.ctrlSelect = !this.state.zoomMode && event.ctrlKey && event.pointerType === 'mouse';
+
+            if( !this.state.zoomMode && !panstate.ctrlSelect ) {            
 
                 this.state.drag = true;
 
@@ -1877,18 +2008,22 @@ export class HistoryCardState {
 
                     if( !panstate.overlay ) {
 
+                        const c = panstate.g.canvas;
+                        const dpr = c.width / c.clientWidth;
                         let e = document.createElement('canvas');
-                        e.style = 'position:absolute;pointer-events:none;';
-                        e.width = panstate.g.canvas.width;
-                        e.height = panstate.g.canvas.height;
+                        e.style = `position:absolute;pointer-events:none;left:${c.offsetLeft}px;top:${c.offsetTop}px;width:${c.clientWidth}px;height:${c.clientHeight}px;`;
+                        e.width = c.width;
+                        e.height = c.height;
+                        e.getContext('2d').scale(dpr, dpr);
 
-                        panstate.g.canvas.parentNode.insertBefore(e, panstate.g.canvas);
+                        c.parentNode.insertBefore(e, c);
 
                         panstate.overlay = e;
 
                     }
 
                     panstate.st0 = this.pixelPositionToTimecode(x0);
+                    panstate.st1 = panstate.st0;
 
                     this.state.selecting = true;
 
@@ -1963,13 +2098,52 @@ export class HistoryCardState {
             ctx.clearRect(0, 0, panstate.overlay.width, panstate.overlay.height);
 
             const rect = panstate.overlay.getBoundingClientRect();
+            const area = panstate.g.chart.chartArea;
             const x0 = panstate.mx - rect.left;
-            const x1 = Math.max(Math.min(event.clientX - rect.left, panstate.g.chart.chartArea.right), panstate.g.chart.chartArea.left);        
-
-            ctx.fillStyle = this.ui.darkMode ? '#ffffff20' : '#00000020';
-            ctx.fillRect(x0, panstate.g.chart.chartArea.top, x1-x0, panstate.g.chart.chartArea.bottom - panstate.g.chart.chartArea.top);
+            const x1 = Math.max(Math.min(event.clientX - rect.left, area.right), area.left);
 
             panstate.st1 = this.pixelPositionToTimecode(x1);
+
+            if( this.pconfig.modernStyle ) {
+
+                const accent = getComputedStyle(this._this.querySelector('#maincard') ?? document.body).getPropertyValue('--primary-color').trim() || '#03a9f4';
+                const l = Math.min(x0, x1), w = Math.abs(x1 - x0);
+
+                ctx.save();
+                ctx.globalAlpha = 0.16;
+                ctx.fillStyle = accent;
+                ctx.fillRect(l, area.top, w, area.bottom - area.top);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = accent;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(l + 0.75, area.top); ctx.lineTo(l + 0.75, area.bottom);
+                ctx.moveTo(l + w - 0.75, area.top); ctx.lineTo(l + w - 0.75, area.bottom);
+                ctx.stroke();
+
+                // Time range label
+                const a = moment(Math.min(panstate.st0, panstate.st1)), b = moment(Math.max(panstate.st0, panstate.st1));
+                const f = ( moment(this.endTime).diff(moment(this.startTime), 'hours') > 24 ) ? 'D MMM HH:mm' : 'HH:mm';
+                const text = `${a.format(f)} – ${b.format(f)}`;
+                ctx.font = '600 11px Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif';
+                const tw = ctx.measureText(text).width + 14, th = 20;
+                const tx = Math.max(area.left, Math.min(area.right - tw, l + w / 2 - tw / 2));
+                const ty = area.top + 4;
+                ctx.fillStyle = accent;
+                ctx.beginPath();
+                if( ctx.roundRect ) ctx.roundRect(tx, ty, tw, th, th / 2); else ctx.rect(tx, ty, tw, th);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, tx + 7, ty + th / 2 + 0.5);
+                ctx.restore();
+
+            } else {
+
+                ctx.fillStyle = this.ui.darkMode ? '#ffffff20' : '#00000020';
+                ctx.fillRect(x0, area.top, x1-x0, area.bottom - area.top);
+
+            }
 
         } else if( !this.state.altGraph && event.altKey ) {
 
@@ -2029,6 +2203,16 @@ export class HistoryCardState {
 
             if( panstate.st1 < panstate.st0 ) [panstate.st1, panstate.st0] = [panstate.st0, panstate.st1];
 
+            // Ignore clicks and tiny selections
+            const pxPerMs = (panstate.g.chart.chartArea.right - panstate.g.chart.chartArea.left) / moment(this.endTime).diff(moment(this.startTime));
+            if( (panstate.st1 - panstate.st0) * pxPerMs < 6 ) {
+                if( !panstate.ctrlSelect ) this.toggleZoom();
+                panstate.g = null;
+                return;
+            }
+
+            this.pushZoomState();
+
             const tm = (moment(panstate.st1) + moment(panstate.st0)) / 2;
 
             // Time delta in minutes
@@ -2064,7 +2248,7 @@ export class HistoryCardState {
 
             }
 
-            this.toggleZoom();
+            if( !panstate.ctrlSelect ) this.toggleZoom();
 
         }
 
@@ -2466,10 +2650,15 @@ export class HistoryCardState {
 
         const chipMin = this._this.querySelector(`#hmn-${gid}`);
         const chipMax = this._this.querySelector(`#hmx-${gid}`);
-        if( chipMin && chipMax && ( type == 'line' || type == 'bar' ) ) {
+        const chipStats = this._this.querySelector(`#hst-${gid}`);
+        const chipCompare = this._this.querySelector(`#hcp-${gid}`);
+        const strip = this._this.querySelector(`#hss-${gid}`);
+        if( ( chipMin || chipStats || chipCompare ) && ( type == 'line' || type == 'bar' ) ) {
             const key = `${this.id}:${entities.map(e => e.entity).join(',')}`;
-            chart.minMax = createMinMax(this, chipMin, chipMax, key, () => chart.draw());
+            chart.minMax = createMinMax(this, chipMin, chipMax, key, () => chart.draw(), { chipStats, strip, chipCompare });
         }
+
+        canvas.addEventListener('dblclick', (e) => { if( this.state.zoomStack.length ) { e.preventDefault(); this.zoomBack(); } });
 
         canvas.addEventListener('pointerdown', this.pointerDown.bind(this));
         canvas.addEventListener('pointermove', this.pointerMove.bind(this));
@@ -2604,9 +2793,9 @@ export class HistoryCardState {
         if( selector ) {
             const eh = `<a id="eh_${i}" href="#"></a>`;
             const input = isMobile ?
-                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" placeholder="Type to search for an entity to add"/>
+                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" placeholder="${i18n('ui.label.type_to_search')}"/>
                  <div id="es_${i}" style="display:none;position:absolute;top:100%;text-align:left;min-width:260px;max-height:150px;overflow:auto;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.2);z-index:3;color:var(--primary-text-color);background-color:var(--card-background-color)"></div>` :
-                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" list="b6_${this.cid}" placeholder="Type to search for an entity to add"/>`;
+                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" list="b6_${this.cid}" placeholder="${i18n('ui.label.type_to_search')}"/>`;
             html += `
             <div id="sl_${i}" class="hec-selector" ${groupStyle}>
                 ${input}
@@ -2615,6 +2804,7 @@ export class HistoryCardState {
                 <div id="eo_${i}" class="hec-menu" style="display:none">
                     <a id="ef_${i}" href="#"></a>
                     ${this.statistics.enabled ? eh : ''}
+                    <a id="ej_${i}" href="#"></a>
                     <a id="eg_${i}" href="#"></a>
                     <a id="ei_${i}" href="#"></a>
                 </div>
@@ -2623,7 +2813,8 @@ export class HistoryCardState {
 
         if( timeline ) html += `
             <div id="dr_${i}" class="hec-group" ${groupStyle}>
-                <button id="bz_${i}" class="hec-icon" aria-label="Zoom">${svgString(ICONS.zoom)}</button>
+                <button id="bu_${i}" class="hec-icon" aria-label="${i18n('ui.tools.zoom_back')}" title="${i18n('ui.tools.zoom_back')}" hidden>${svgString(ICONS.back)}</button>
+                <button id="bz_${i}" class="hec-icon" aria-label="Zoom" aria-pressed="false" title="${i18n('ui.tools.zoom_area')}">${svgString(ICONS.zoom)}</button>
                 <button id="b${invertZoom ? 5 : 4}_${i}" class="hec-icon" aria-label="Zoom out">${svgString(ICONS.minus)}</button>
                 <select id="by_${i}" class="hec-select">
                     ${[0,1,2,3,4,5,6,7,8,9,10,11,12,24,48,72,96,120,144,168,336,504,720,2184,4368,8760].map(v => `<option value="${v}" ${[0,3,4,5,7,8,9,10,11,96,120,144].includes(v) ? 'hidden' : ''}></option>`).join('')}
@@ -2645,7 +2836,16 @@ export class HistoryCardState {
 
         let html = '';
         const numeric = ( type == 'line' || type == 'bar' );
-        if( numeric && this.pconfig.minMaxEnabled ) html += chipsHtml(gid);
+        const chips = numeric && ( this.pconfig.minMaxEnabled || this.pconfig.rangeStatsEnabled || this.pconfig.compareEnabled );
+        const intervalHtml = ( intervalSel === null ) ? '' : `<select id='bd-${gid}' class="hec-interval" style="${chips ? '' : `position:absolute;right:${closable ? 36 : 4}px;top:0px;`}width:${this.ui.wideInterval ? 100 : 84}px">
+                    <option value="0" ${(intervalSel == 0) ? 'selected' : ''}>${i18n('ui.interval._10m')}</option>
+                    <option value="1" ${(intervalSel == 1) ? 'selected' : ''}>${i18n('ui.interval.hourly')}</option>
+                    <option value="2" ${(intervalSel == 2) ? 'selected' : ''}>${i18n('ui.interval.daily')}</option>
+                    <option value="3" ${(intervalSel == 3) ? 'selected' : ''}>${i18n('ui.interval.monthly')}</option>
+                    <option value="4" ${(intervalSel == 4) ? 'selected' : ''}>${i18n('ui.interval.rawline')}</option>
+                </select>`;
+        if( chips )
+            html += chipsHtml(gid, { minmax: this.pconfig.minMaxEnabled, stats: this.pconfig.rangeStatsEnabled, compare: this.pconfig.compareEnabled, extra: intervalHtml });
         html += `<div style="height:${h}px;position:relative">`;
         html += `<canvas id="graph${gid}" height="${h}px" style="touch-action:pan-y"></canvas>`;
         if( numeric ) html += `<button id='ca-${gid}' style="position:absolute;left:10px;top:0px;background:none;opacity:1.0;border:0px solid black;padding:4px;cursor:pointer"><svg style='display:none' width="16" height="16" viewBox="0 0 24 24"><path fill="var(--secondary-text-color)" d="${ICONS.lock}" /></svg></button>`;
@@ -2654,15 +2854,7 @@ export class HistoryCardState {
             html += `<button id='bc-${gid}' class="hec-close" style="position:absolute;right:${right}px;top:0px" aria-label="Remove">${svgString(ICONS.close, 18)}</button>`;
             right += 32;
         }
-        if( intervalSel !== null ) {
-            html += `<select id='bd-${gid}' class="hec-interval" style="position:absolute;right:${right}px;top:0px;width:${this.ui.wideInterval ? 100 : 84}px">
-                    <option value="0" ${(intervalSel == 0) ? 'selected' : ''}>${i18n('ui.interval._10m')}</option>
-                    <option value="1" ${(intervalSel == 1) ? 'selected' : ''}>${i18n('ui.interval.hourly')}</option>
-                    <option value="2" ${(intervalSel == 2) ? 'selected' : ''}>${i18n('ui.interval.daily')}</option>
-                    <option value="3" ${(intervalSel == 3) ? 'selected' : ''}>${i18n('ui.interval.monthly')}</option>
-                    <option value="4" ${(intervalSel == 4) ? 'selected' : ''}>${i18n('ui.interval.rawline')}</option>
-                </select>`;
-        }
+        if( !chips ) html += intervalHtml;
         html += `</div>`;
         return html;
     }
@@ -2671,6 +2863,7 @@ export class HistoryCardState {
     {
         let ef = this._this.querySelector(`#ef_${i}`); if( ef ) ef.innerHTML = i18n('ui.menu.export_csv');
         let eh = this._this.querySelector(`#eh_${i}`); if( eh ) eh.innerHTML = i18n('ui.menu.export_stats');
+        let ej = this._this.querySelector(`#ej_${i}`); if( ej ) ej.innerHTML = i18n('ui.tools.export_png');
         let eg = this._this.querySelector(`#eg_${i}`); if( eg ) eg.innerHTML = i18n('ui.menu.remove_all');
         let ei = this._this.querySelector(`#ei_${i}`); if( ei ) ei.innerHTML = infoPanelEnabled ? i18n('ui.menu.disable_panel') : i18n('ui.menu.enable_panel');
         let by = this._this.querySelector(`#by_${i}`); 
@@ -2781,6 +2974,11 @@ export class HistoryCardState {
                 if( this._this.config.uimode === 'light' ) this.ui.darkMode = false;
             }
 
+            if( this.pconfig.modernStyle ) {
+                this.stateColors = { ...stateColors, ...modernStateColors };
+                this.stateColorsDark = { ...stateColorsDark, ...modernStateColorsDark };
+            }
+
             this.pconfig.graphLabelColor = parseColor(this._this.config.uiColors?.labels ?? (this.ui.darkMode ? '#9b9b9b' : '#333'));
             this.pconfig.graphGridColor  = parseColor(this._this.config.uiColors?.gridlines ?? (this.ui.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"));
             this.pconfig.cursorLineColor = parseColor(this._this.config.uiColors?.cursorline ?? this.pconfig.graphGridColor);
@@ -2806,7 +3004,9 @@ export class HistoryCardState {
                 this._this.querySelector(`#bx_${i}`)?.addEventListener('dblclick', this.todayReset.bind(this), false);
                 this._this.querySelector(`#by_${i}`)?.addEventListener('change', this.timeRangeSelected.bind(this));
                 this._this.querySelector(`#bz_${i}`)?.addEventListener('click', this.toggleZoom.bind(this), false);
+                this._this.querySelector(`#bu_${i}`)?.addEventListener('click', this.zoomBack.bind(this), false);
                 this._this.querySelector(`#ef_${i}`)?.addEventListener('click', this.exportFile.bind(this), false);
+                this._this.querySelector(`#ej_${i}`)?.addEventListener('click', (e) => { e.preventDefault(); this.exportImage(); }, false);
                 this._this.querySelector(`#eh_${i}`)?.addEventListener('click', this.exportStatistics.bind(this), false);
                 this._this.querySelector(`#eg_${i}`)?.addEventListener('click', this.removeAllEntities.bind(this), false);
                 this._this.querySelector(`#ei_${i}`)?.addEventListener('click', this.toggleInfoPanel.bind(this), false);
@@ -3382,6 +3582,12 @@ class HistoryExplorerCard extends HTMLElement
 
         this.instance._hass = hass;
 
+        // Language is needed early, the chips and the toolbar are generated with the card html
+        setLanguage(hass.language ? hass.language : 'en-GB');
+
+        initCompare(this.instance);
+        if( config.compare?.default ) this.instance.compare.mode = config.compare.default;
+
         this.instance.g_id = 0;
 
         this.instance.pconfig.graphConfig = [];
@@ -3420,6 +3626,9 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.defaultLineWidth =       config.lineWidth ?? 2.0;
         this.instance.pconfig.modernStyle =            config.uiLayout?.style !== 'classic';
         this.instance.pconfig.minMaxEnabled =          config.minMax?.enabled !== false;
+        this.instance.pconfig.rangeStatsEnabled =      config.rangeStats?.enabled !== false;
+        this.instance.pconfig.compareEnabled =         config.compare?.enabled !== false;
+        this.instance.pconfig.animations =             config.animations !== false;
         this.instance.pconfig.showUnavailable =        config.showUnavailable ?? false;
         this.instance.pconfig.showCurrentValues =      config.showCurrentValues ?? true;
         this.instance.pconfig.axisAddMarginMin =     ( config.axisAddMarginMin !== undefined ) ? config.axisAddMarginMin : false;

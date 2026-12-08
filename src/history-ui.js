@@ -1,8 +1,12 @@
 
 // --------------------------------------------------------------------------------------
-// Shared UI pieces for the card and the more-info panel: icons, styles and the
-// Min / Max chips logic.
+// Shared UI pieces for the card and the more-info panel: icons, styles, the Min / Max,
+// statistics and comparison chips.
 // --------------------------------------------------------------------------------------
+
+import { i18n } from "./languages.js";
+import { computeStats, energyParts } from "./history-stats.js";
+import { initCompare, setCompare, syncCompareChips } from "./history-compare.js";
 
 export const ICONS = {
     left:  'M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z',
@@ -15,6 +19,11 @@ export const ICONS = {
     lock:  'M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z',
     close: 'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z',
     menu:  'M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z',
+    sigma: 'M18,6H8.83L14.83,12L8.83,18H18V20H6V18L12,12L6,6V4H18V6Z',
+    compare: 'M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z',
+    check: 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z',
+    download: 'M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z',
+    back:  'M20,13.5C20,17.09 17.09,20 13.5,20H6V18H13.5C16,18 18,16 18,13.5C18,11 16,9 13.5,9H7.83L10.91,12.09L9.5,13.5L4,8L9.5,2.5L10.92,3.91L7.83,7H13.5C17.09,7 20,9.91 20,13.5Z',
 };
 
 // Plain HTML string version, for the parts of the card built with innerHTML
@@ -115,6 +124,10 @@ export const SHARED_STYLE = `
     }
     .hec-chip.hec-max { --hec-chip-color: #f4511e; }
     .hec-chip.hec-min { --hec-chip-color: #1e88e5; }
+    .hec-chip.hec-stats { --hec-chip-color: #8e24aa; }
+    .hec-chip.hec-compare { --hec-chip-color: #00897b; }
+    .hec-chip-wrap { position: relative; display: inline-flex; }
+    .hec-chips .hec-interval { margin-left: auto; height: 32px; align-self: center; }
     .hec-chip-icon { display: inline-flex; color: var(--hec-chip-color); }
     .hec-chip-label { font-weight: 500; }
     .hec-chip-value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
@@ -124,6 +137,107 @@ export const SHARED_STYLE = `
         background-color: color-mix(in srgb, var(--hec-chip-color) 16%, transparent);
     }
     .hec-chip[aria-pressed="true"] .hec-chip-value { color: var(--primary-text-color); }
+    .hec-icon[aria-pressed="true"] {
+        color: var(--primary-color);
+        background-color: color-mix(in srgb, var(--primary-color) 18%, transparent);
+    }
+    .hec-icon[hidden] { display: none; }
+    @keyframes hec-in {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: none; }
+    }
+    .hec-stats-strip {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0 0 10px 0;
+        line-height: normal;
+        animation: hec-in 180ms ease-out;
+    }
+    .hec-stats-strip[hidden] { display: none; }
+    .hec-stat-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 6px;
+    }
+    .hec-stat-name {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding-right: 4px;
+        font-size: 12px;
+        color: var(--secondary-text-color);
+    }
+    .hec-stat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .hec-stat {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        padding: 6px 12px;
+        border-radius: 12px;
+        background: var(--secondary-background-color, rgba(127,127,127,0.12));
+    }
+    .hec-stat-k { font-size: 11px; color: var(--secondary-text-color); letter-spacing: 0.2px; }
+    .hec-stat-v { font-size: 15px; font-weight: 500; color: var(--primary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hec-stat-c { font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hec-stat-c .up { color: #e53935; }
+    .hec-stat-c .down { color: #43a047; }
+    .hec-stat-c .flat { color: var(--secondary-text-color); }
+    .hec-popover {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        z-index: 6;
+        min-width: 210px;
+        padding: 6px 0;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.24);
+        border: 1px solid var(--divider-color, rgba(127,127,127,0.25));
+        color: var(--primary-text-color);
+        background-color: var(--card-background-color, var(--ha-card-background, #fff));
+        animation: hec-in 140ms ease-out;
+        line-height: normal;
+    }
+    .hec-popover[hidden] { display: none; }
+    .hec-popover button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 9px 14px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        text-align: left;
+        cursor: pointer;
+    }
+    .hec-popover button:hover { background-color: rgba(127,127,127,0.12); }
+    .hec-popover .hec-check { width: 18px; display: inline-flex; color: var(--primary-color); }
+    .hec-popover .hec-sep { height: 1px; margin: 6px 0; background: var(--divider-color, rgba(127,127,127,0.25)); }
+    .hec-popover label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 0 14px 8px 42px;
+        font-size: 12px;
+        color: var(--secondary-text-color);
+    }
+    .hec-popover input[type=date] {
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127,127,127,0.3));
+        background: transparent;
+        color: var(--primary-text-color);
+        font: inherit;
+        font-size: 14px;
+        color-scheme: light dark;
+    }
     .hec-interval {
         height: 26px;
         padding: 0 6px;
@@ -205,9 +319,9 @@ export function readMinMaxState(key)
     try {
         const all = JSON.parse(window.localStorage.getItem(STORAGE_KEY)) ?? {};
         const d = all[key];
-        return { min: !!d?.min, max: !!d?.max };
+        return { min: !!d?.min, max: !!d?.max, stats: !!d?.stats };
     } catch( e ) {
-        return { min: false, max: false };
+        return { min: false, max: false, stats: false };
     }
 }
 
@@ -215,30 +329,44 @@ export function writeMinMaxState(key, s)
 {
     try {
         const all = JSON.parse(window.localStorage.getItem(STORAGE_KEY)) ?? {};
-        all[key] = { min: s.min, max: s.max };
+        all[key] = { min: s.min, max: s.max, stats: s.stats };
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     } catch( e ) {}
 }
 
-export function chipsHtml(id)
+export function chipsHtml(id, opts = {})
 {
-    return `<div class="hec-chips hec-graph-chips">
+    const stats = opts.stats !== false, compare = opts.compare !== false, minmax = opts.minmax !== false;
+    let html = `<div class="hec-chips hec-graph-chips">`;
+    if( minmax ) html += `
         <button id="hmx-${id}" class="hec-chip hec-max" aria-pressed="false" title="Max"><span class="hec-chip-icon">${svgString(ICONS.up)}</span><span class="hec-chip-label">Max</span><span class="hec-chip-value">–</span></button>
-        <button id="hmn-${id}" class="hec-chip hec-min" aria-pressed="false" title="Min"><span class="hec-chip-icon">${svgString(ICONS.down)}</span><span class="hec-chip-label">Min</span><span class="hec-chip-value">–</span></button>
-    </div>`;
+        <button id="hmn-${id}" class="hec-chip hec-min" aria-pressed="false" title="Min"><span class="hec-chip-icon">${svgString(ICONS.down)}</span><span class="hec-chip-label">Min</span><span class="hec-chip-value">–</span></button>`;
+    if( stats ) html += `
+        <button id="hst-${id}" class="hec-chip hec-stats" aria-pressed="false"><span class="hec-chip-icon">${svgString(ICONS.sigma, 18)}</span><span class="hec-chip-label">${i18n('ui.tools.stats')}</span></button>`;
+    if( compare ) html += `
+        <span class="hec-chip-wrap"><button id="hcp-${id}" class="hec-chip hec-compare" aria-pressed="false" aria-haspopup="menu"><span class="hec-chip-icon">${svgString(ICONS.compare, 18)}</span><span class="hec-chip-label">${i18n('ui.tools.compare')}</span><span class="hec-chip-value" style="display:none"></span></button></span>`;
+    if( opts.extra ) html += opts.extra;
+    html += `</div>`;
+    if( stats ) html += `<div id="hss-${id}" class="hec-stats-strip" hidden></div>`;
+    return html;
 }
 
-// Creates the min/max controller object read by the Chart.js minmax plugin and wires the two chips
-export function createMinMax(instance, chipMin, chipMax, storageKey, redraw)
+// Creates the controller object read by the Chart.js minmax plugin and wires the chips:
+// Min / Max markers, the statistics strip and the comparison menu. Any chip can be null.
+export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, extras = {})
 {
     const moment = window.HXLocal_moment;
     const state = readMinMaxState(storageKey);
     const lang = instance._hass?.locale?.language ?? instance._hass?.language;
     const digits = instance.pconfig.roundingPrecision;
+    const { chipStats, strip, chipCompare } = extras;
+
+    const num = (v, d = digits) => {
+        try { return v.toLocaleString(lang, { maximumFractionDigits: d }); } catch( e ) { return String(Math.round(v * 10 ** d) / 10 ** d); }
+    };
 
     const formatValue = (v, unit) => {
-        let s;
-        try { s = v.toLocaleString(lang, { maximumFractionDigits: digits }); } catch( e ) { s = String(Math.round(v * 10 ** digits) / 10 ** digits); }
+        const s = num(v);
         return unit ? `${s} ${unit}` : s;
     };
 
@@ -250,12 +378,16 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw)
     };
 
     let last = '';
+    let lastStats = '';
+    let statsCache = { data: null, t0: 0, t1: 0, result: null };
 
     const mm = {
         showMin: state.min,
         showMax: state.max,
+        fadeStart: { min: 0, max: 0 },
         format: formatValue,
         onUpdate: (e) => {
+            if( !chipMin || !chipMax ) return;
             const txt = (p) => {
                 if( !p ) return '–';
                 let s = `${formatValue(p.value, p.unit)} · ${formatTime(p.time)}`;
@@ -268,27 +400,168 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw)
             last = key;
             chipMin.querySelector('.hec-chip-value').textContent = tMin;
             chipMax.querySelector('.hec-chip-value').textContent = tMax;
+        },
+        onDraw: (chart) => {
+            if( !strip || !state.stats ) return;
+            chart.hecStrip = strip;
+            const t0 = window.HXLocal_moment(instance.startTime).valueOf();
+            const t1 = window.HXLocal_moment(instance.endTime).valueOf();
+            const data = chart.data.datasets.map(d => d.data);
+            const same = statsCache.result && statsCache.t0 === t0 && statsCache.t1 === t1 &&
+                         statsCache.data.length === data.length && statsCache.data.every((d, i) => d === data[i]);
+            if( !same ) statsCache = { data, t0, t1, result: computeStats(chart, t0, t1) };
+            const html = renderStats(statsCache.result, chart.config.type);
+            if( html !== lastStats ) {
+                lastStats = html;
+                strip.innerHTML = html;
+                chart.hecStatsLines = Array.from(strip.querySelectorAll('.hec-stat-row')).map(r =>
+                    Array.from(r.children).map(c => c.classList.contains('hec-stat-name') ? c.textContent.trim() + ':' :
+                        Array.from(c.children).map(x => x.textContent.trim()).filter(x => x).join(' ')).join('   '));
+            }
         }
     };
 
+    // Statistics strip rendering
+    const pct = (a, b) => {
+        if( !isFinite(a) || !isFinite(b) || Math.abs(b) < 1e-9 ) return '';
+        const p = (a - b) / Math.abs(b) * 100;
+        const cls = Math.abs(p) < 0.5 ? 'flat' : p > 0 ? 'up' : 'down';
+        return ` <span class="${cls}">${p > 0 ? '+' : ''}${num(p, 0)}%</span>`;
+    };
+    const cmpLabel = () => instance.compare?.mode ? (chipCompare?.querySelector('.hec-chip-value')?.textContent || '') : '';
+    const tile = (k, v, c = '') => `<div class="hec-stat"><span class="hec-stat-k">${k}</span><span class="hec-stat-v">${v}</span>${c ? `<span class="hec-stat-c">${c}</span>` : ''}</div>`;
+    const signed = (v, unit) => (v > 0 ? '+' : '') + formatValue(v, unit);
+
+    const renderStats = (rows, type) => {
+        if( !rows?.length ) return `<div class="hec-stat-row">${tile(i18n('ui.tools.stats'), '–')}</div>`;
+        const multi = rows.length > 1;
+        const cl = cmpLabel();
+        return rows.map(r => {
+            const s = r.stats, c = r.compare;
+            let h = `<div class="hec-stat-row">`;
+            if( multi ) h += `<span class="hec-stat-name"><span class="hec-stat-dot" style="background:${r.color}"></span>${r.name ?? ''}</span>`;
+            if( type === 'bar' ) {
+                h += tile(i18n('ui.tools.total'), formatValue(s.total, r.unit), c ? `${cl} ${formatValue(c.total, r.unit)}${pct(s.total, c.total)}` : '');
+                h += tile(i18n('ui.tools.per_interval'), formatValue(s.perBar, r.unit), c ? `${cl} ${formatValue(c.perBar, r.unit)}` : '');
+            } else {
+                h += tile(i18n('ui.tools.mean'), formatValue(s.mean, r.unit), c ? `${cl} ${formatValue(c.mean, r.unit)}` : '');
+                h += tile(i18n('ui.tools.delta'), signed(s.delta, r.unit), c ? `${cl} ${signed(c.delta, r.unit)}` : '');
+                if( s.energyWh !== undefined ) {
+                    const [v, u] = energyParts(s.energyWh);
+                    let cc = '';
+                    if( c?.energyWh !== undefined ) { const [cv, cu] = energyParts(c.energyWh); cc = `${cl} ${formatValue(cv, cu)}${pct(s.energyWh, c.energyWh)}`; }
+                    h += tile(i18n('ui.tools.energy'), formatValue(v, u), cc);
+                }
+                if( s.consumption !== undefined )
+                    h += tile(i18n('ui.tools.consumption'), formatValue(s.consumption, r.unit), c?.consumption !== undefined ? `${cl} ${formatValue(c.consumption, r.unit)}${pct(s.consumption, c.consumption)}` : '');
+            }
+            return h + `</div>`;
+        }).join('');
+    };
+
     const sync = () => {
-        chipMin.setAttribute('aria-pressed', String(state.min));
-        chipMax.setAttribute('aria-pressed', String(state.max));
+        chipMin?.setAttribute('aria-pressed', String(state.min));
+        chipMax?.setAttribute('aria-pressed', String(state.max));
+        chipStats?.setAttribute('aria-pressed', String(state.stats));
+        if( strip ) strip.hidden = !state.stats;
         mm.showMin = state.min;
         mm.showMax = state.max;
     };
 
     const toggle = (which) => {
         state[which] = !state[which];
+        if( state[which] && (which === 'min' || which === 'max') ) mm.fadeStart[which] = performance.now();
+        if( which === 'stats' ) lastStats = '';
         writeMinMaxState(storageKey, state);
         sync();
         redraw();
     };
 
-    chipMin.addEventListener('click', () => toggle('min'));
-    chipMax.addEventListener('click', () => toggle('max'));
+    chipMin?.addEventListener('click', () => toggle('min'));
+    chipMax?.addEventListener('click', () => toggle('max'));
+    chipStats?.addEventListener('click', () => toggle('stats'));
+
+    if( chipCompare ) attachCompareMenu(instance, chipCompare);
 
     sync();
 
     return mm;
+}
+
+
+// --------------------------------------------------------------------------------------
+// Comparison menu
+// --------------------------------------------------------------------------------------
+
+export function attachCompareMenu(instance, chip)
+{
+    const c = initCompare(instance);
+    c.chips.add(chip);
+    syncCompareChips(instance);
+
+    const wrap = chip.parentNode;
+    let pop = null;
+
+    const close = () => {
+        if( pop ) pop.hidden = true;
+        chip.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('pointerdown', outside, true);
+    };
+
+    const outside = (e) => {
+        if( !e.composedPath().includes(wrap) ) close();
+    };
+
+    const item = (mode, label) => {
+        const sel = ( c.mode ?? null ) === mode;
+        return `<button data-mode="${mode ?? ''}" role="menuitemradio" aria-checked="${sel}"><span class="hec-check">${sel ? svgString(ICONS.check, 18) : ''}</span>${label}</button>`;
+    };
+
+    const build = () => {
+        const moment = window.HXLocal_moment;
+        const today = moment().format('YYYY-MM-DD');
+        const date = c.mode === 'date' ? c.date : moment(instance.startTime).subtract(1, 'day').format('YYYY-MM-DD');
+        pop.innerHTML =
+            item(null, i18n('ui.tools.compare_off')) +
+            `<div class="hec-sep"></div>` +
+            item('day', i18n('ui.tools.prev_day')) +
+            item('week', i18n('ui.tools.prev_week')) +
+            item('month', i18n('ui.tools.prev_month')) +
+            item('year', i18n('ui.tools.prev_year')) +
+            `<div class="hec-sep"></div>` +
+            item('date', i18n('ui.tools.pick_date')) +
+            `<label><input type="date" max="${today}" value="${date}" aria-label="${i18n('ui.tools.pick_date')}"></label>`;
+        pop.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const mode = b.dataset.mode || null;
+            if( mode === 'date' ) {
+                const v = pop.querySelector('input').value;
+                if( !v ) { pop.querySelector('input').focus(); return; }
+                setCompare(instance, 'date', v);
+            } else
+                setCompare(instance, mode);
+            close();
+        }));
+        const input = pop.querySelector('input');
+        input.addEventListener('click', (e) => e.stopPropagation());
+        input.addEventListener('change', () => {
+            if( input.value ) { setCompare(instance, 'date', input.value); close(); }
+        });
+    };
+
+    chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if( !pop ) {
+            pop = document.createElement('div');
+            pop.className = 'hec-popover';
+            pop.setAttribute('role', 'menu');
+            pop.hidden = true;
+            wrap.appendChild(pop);
+        }
+        if( !pop.hidden ) { close(); return; }
+        build();
+        pop.hidden = false;
+        chip.setAttribute('aria-expanded', 'true');
+        document.addEventListener('pointerdown', outside, true);
+    });
 }

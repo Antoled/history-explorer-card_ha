@@ -151,3 +151,102 @@ export function parseColorRange(r, v)
 
     return c ?? c1;
 }
+
+
+// --------------------------------------------------------------------------------------
+// Material style state colors for timelines (modern style)
+//
+// Active states get a saturated accent, inactive states a neutral tone that sits on the
+// timeline track. Good / bad device classes keep their green / red meaning.
+// --------------------------------------------------------------------------------------
+
+const mAmber = '#ffb300';
+const mAmberLight = '#ffd54f';
+const mGreen = '#43a047';
+const mGreenLight = '#a5d6a7';
+const mRed = '#e53935';
+const mOrange = '#fb8c00';
+const mOffLight = '#e3e6ea';
+const mOffDark = '#3a3f47';
+
+export const modernStateColors = {
+
+    'unknown' : '#9e9e9e',
+    'unavailable' : '#bdbdbd',
+    'idle' : '#cfd8dc',
+
+    'on' : mAmber,
+    'off' : mOffLight,
+    'binary_sensor.multiple' : mAmberLight,
+
+    'battery_charging.on': mGreen,
+    'battery_charging.multiple': mGreenLight,
+    'plug.on': mGreen,
+    'plug.multiple': mGreenLight,
+    'running.on': mGreen,
+    'running.multiple': mGreenLight,
+    'update.on': '#1e88e5',
+    'update.multiple': '#90caf9',
+
+    'connectivity.on': mGreen,
+    'connectivity.off': mRed,
+    'connectivity.multiple': mOrange,
+    'power.on': mGreen,
+    'power.off': mRed,
+    'power.multiple': mOrange,
+    'presence.on': mGreen,
+    'presence.off': mOffLight,
+    'presence.multiple': mGreenLight,
+
+    'gas.on': mRed,
+    'gas.off': mOffLight,
+    'gas.multiple': mOrange,
+    'smoke.on': mRed,
+    'smoke.off': mOffLight,
+    'smoke.multiple': mOrange,
+    'problem.on': mRed,
+    'problem.off': mOffLight,
+    'problem.multiple': mOrange,
+    'safety.on': mRed,
+    'safety.off': mOffLight,
+    'safety.multiple': mOrange,
+    'moisture.on': '#1e88e5',
+    'moisture.multiple': '#90caf9',
+
+    'person.home' : mGreen,
+    'person.not_home' : '#78909c',
+    'person.arriving' : mAmberLight,
+    'person.leaving' : mAmberLight,
+    'person.multiple' : mAmber,
+
+    'automation.on': mGreen,
+    'automation.multiple': mGreenLight,
+    'light.on': '#ffc107',
+    'light.multiple': mAmberLight,
+
+    'climate.heat': '#ff7043',
+    'climate.cool': '#29b6f6',
+    'climate.heat_cool': '#ab47bc',
+    'climate.auto': '#66bb6a',
+    'climate.dry': '#ffca28',
+    'climate.fan_only': '#26c6da',
+    'climate.off': mOffLight,
+
+    'input_select.Arret' : mOffLight,
+
+};
+
+export const modernStateColorsDark = {
+
+    'off' : mOffDark,
+    'idle' : '#455a64',
+    'unavailable' : '#616161',
+    'presence.off' : mOffDark,
+    'gas.off' : mOffDark,
+    'smoke.off' : mOffDark,
+    'problem.off' : mOffDark,
+    'safety.off' : mOffDark,
+    'climate.off' : mOffDark,
+    'input_select.Arret' : mOffDark,
+
+};

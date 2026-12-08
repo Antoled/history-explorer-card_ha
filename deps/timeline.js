@@ -9,6 +9,81 @@ var _color = Chart.helpers.color;
 
 
 // --------------------------------------------------------------------------------------
+// Material style segment drawing (modern style)
+// --------------------------------------------------------------------------------------
+
+function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+}
+
+var hatchCache = {};
+
+function hatchPattern(ctx, color) {
+    if (!hatchCache[color]) {
+        var c = document.createElement('canvas');
+        c.width = 8;
+        c.height = 8;
+        var g = c.getContext('2d');
+        g.strokeStyle = color;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(-2, 10); g.lineTo(10, -2);
+        g.moveTo(-2, 2); g.lineTo(2, -2);
+        g.moveTo(6, 10); g.lineTo(10, 6);
+        g.stroke();
+        hatchCache[color] = c;
+    }
+    return ctx.createPattern(hatchCache[color], 'repeat');
+}
+
+function drawModernSegment(ctx, vm, elemOpts, showText, textPad) {
+    var gap = ( vm.width > 4 ) ? 1 : 0;
+    var x = vm.x + gap / 2;
+    var w = Math.max(vm.width - gap, 1);
+    var h = vm.height;
+    var y = vm.y;
+    var r = Math.min(6, h / 2, w / 2);
+
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    if (vm.state === 'unavailable' || vm.state === 'unknown') {
+        ctx.fillStyle = elemOpts.trackColor || 'rgba(127,127,127,0.12)';
+        ctx.fill();
+        ctx.fillStyle = hatchPattern(ctx, elemOpts.hatchColor || 'rgba(127,127,127,0.45)');
+        ctx.fill();
+    } else {
+        ctx.fillStyle = vm.backgroundColor;
+        ctx.fill();
+    }
+
+    if (showText && vm.text) {
+        ctx.font = elemOpts.modernFont || '500 12px Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif';
+        var tw = ctx.measureText(vm.text).width;
+        var pad = Math.max(textPad, 8);
+        if (tw > 0 && tw + pad * 2 <= w) {
+            ctx.clip();
+            ctx.fillStyle = ( vm.state === 'unavailable' || vm.state === 'unknown' ) ? (elemOpts.mutedTextColor || '#777') : vm.textColor;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+            ctx.fillText(vm.text, x + pad, y + h / 2 + 0.5);
+        }
+    }
+    ctx.restore();
+}
+
+
+// --------------------------------------------------------------------------------------
 // Timeline chart type 
 // --------------------------------------------------------------------------------------
 
@@ -320,12 +395,19 @@ Chart.controllers.timeline = Chart.controllers.bar.extend({
             label: me.chart.data.labels[index],
             datasetLabel: dataset.label,
             text: text,
+            state: data[elemOpts.keyValue],
             textColor: color.luminosity() > 0.5 ? '#333333' : '#ffffff',
         };
 
         rectangle.draw = function() {
             var ctx = this._chart.ctx;
             var vm = this._view;
+
+            if (elemOpts.modern) {
+                drawModernSegment(ctx, vm, elemOpts, showText, textPad);
+                return;
+            }
+
             var oldAlpha = ctx.globalAlpha;
             var oldOperation = ctx.globalCompositeOperation;
 
@@ -413,6 +495,19 @@ Chart.controllers.timeline = Chart.controllers.bar.extend({
 //        var easingDecimal = ease || 1;
         var i, len;
         var metaData = this.getMeta().data;
+        var elemOpts = this.chart.options.elements;
+        if (elemOpts && elemOpts.modern && elemOpts.trackColor && this.barHeight) {
+            var meta = this.getMeta();
+            var yScale = this.getScaleForId(meta.yAxisID);
+            var area = this.chart.chartArea;
+            var y = yScale.getPixelForValue(null, this.index, this.index);
+            var ctx = this.chart.ctx;
+            ctx.save();
+            ctx.fillStyle = elemOpts.trackColor;
+            roundRectPath(ctx, area.left, y - this.barHeight / 2, area.right - area.left, this.barHeight, Math.min(6, this.barHeight / 2));
+            ctx.fill();
+            ctx.restore();
+        }
         for (i = 0, len = metaData.length; i < len; i++)
         {
 //            metaData[i].transition(easingDecimal).draw();

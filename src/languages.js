@@ -41,6 +41,99 @@ const lang_en =
             "daily" : "Daily",
             "monthly" : "Monthly",
             "rawline" : "As line"
+        },
+        "tools" : {
+            "stats" : "Statistics",
+            "mean" : "Mean",
+            "delta" : "Change",
+            "energy" : "Energy",
+            "consumption" : "Consumption",
+            "total" : "Total",
+            "per_interval" : "Avg / bar",
+            "compare" : "Compare",
+            "compare_off" : "No comparison",
+            "prev_day" : "Previous day",
+            "prev_week" : "Previous week",
+            "prev_month" : "Previous month",
+            "prev_year" : "Previous year",
+            "pick_date" : "Pick a date",
+            "vs_day" : "yesterday",
+            "vs_week" : "1 week ago",
+            "vs_month" : "1 month ago",
+            "vs_year" : "1 year ago",
+            "export_png" : "Export as image (PNG)",
+            "zoom_area" : "Zoom to area: drag across the graph",
+            "zoom_back" : "Back to previous zoom"
+        }
+    }
+}
+
+
+// --------------------------------------------------------------------------------------
+// Italian (it)
+// --------------------------------------------------------------------------------------
+
+const lang_it =
+{
+    "ui" : {
+        "label" : {
+            "type_to_search" : "Scrivi per cercare un'entità da aggiungere",
+            "error_retreiving" : "Impossibile recuperare le entità disponibili!",
+            "loading" : "Caricamento delle entità disponibili...",
+        },
+        "popup" : {
+            "remove_all" : "Rimuovere tutti i grafici aggiunti?",
+            "enable_panel" : "Attivare il pannello cronologia nella finestra delle entità?",
+            "disable_panel" : "Disattivare il pannello cronologia nella finestra delle entità?"
+        },
+        "menu" : {
+            "export_csv" : "Esporta in CSV",
+            "export_stats" : "Esporta statistiche in CSV",
+            "remove_all" : "Rimuovi tutti i grafici aggiunti",
+            "enable_panel" : "Attiva pannello cronologia (more-info)",
+            "disable_panel" : "Disattiva pannello cronologia (more-info)"
+        },
+        "ranges" : {
+            "l_hour" : "< 1 h",
+            "hour" : "1 h",
+            "n_hours" : "%1 h",
+            "day" : "1 giorno",
+            "n_days" : "%1 giorni",
+            "week" : "1 settimana",
+            "n_weeks" : "%1 settimane",
+            "month" : "1 mese",
+            "n_months" : "%1 mesi",
+            "year" : "1 anno"
+        },
+        "interval" : {
+            "_10m" : "10 min",
+            "hourly" : "Orario",
+            "daily" : "Giornaliero",
+            "monthly" : "Mensile",
+            "rawline" : "Come linea"
+        },
+        "tools" : {
+            "stats" : "Statistiche",
+            "mean" : "Media",
+            "delta" : "Variazione",
+            "energy" : "Energia",
+            "consumption" : "Consumo",
+            "total" : "Totale",
+            "per_interval" : "Media / barra",
+            "compare" : "Confronta",
+            "compare_off" : "Nessun confronto",
+            "prev_day" : "Giorno precedente",
+            "prev_week" : "Settimana precedente",
+            "prev_month" : "Mese precedente",
+            "prev_year" : "Anno precedente",
+            "pick_date" : "Scegli una data",
+            "vs_day" : "ieri",
+            "vs_week" : "1 sett. fa",
+            "vs_month" : "1 mese fa",
+            "vs_year" : "1 anno fa",
+            "export_png" : "Esporta come immagine (PNG)",
+            "zoom_area" : "Zoom su un'area: trascina sul grafico",
+            "zoom_back" : "Torna allo zoom precedente"
         }
     }
 }
@@ -476,6 +569,7 @@ const lang_ru =
 const languages = {
     'en': lang_en,
     'fr': lang_fr,
+    'it': lang_it,
     'de': lang_de,
     'es': lang_es,
     'nl': lang_nl,
@@ -497,9 +591,9 @@ export function setLanguage(l)
 
 export function i18n(t, a0)
 {
-    let v = t.split('.').reduce((o,i) => o[i], languages[language]);
+    let v = t.split('.').reduce((o,i) => o?.[i], languages[language]);
     if( v === undefined ) 
-        v = t.split('.').reduce((o,i) => o[i], languages['en']);
+        v = t.split('.').reduce((o,i) => o?.[i], languages['en']);
     if( v && a0 ) v = v.replace('%1', a0);
     return v;
 }

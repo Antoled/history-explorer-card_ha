@@ -3,6 +3,19 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.58] - 2026-12-08
+### Added
+- **Statistics** chip on line and bar graphs (card and more info dialog): mean, change, energy for power sensors (W / kW integrated over time), consumption for meters (kWh, m³, L…), total and average per bar for bar graphs. Computed on full-resolution history. Hide with `rangeStats: enabled: false`.
+- **Compare** chip: overlay the previous day, week, month, year or a chosen date as a dashed line (line graphs) or lighter bars (bar graphs). The statistics show the compared values and the difference in percent. Uses the history database, or long term statistics for ranges over 8 days. Hide with `compare: enabled: false`, start with a comparison with `compare: default: day|week|month|year`.
+- **Zoom to an area**: Ctrl + drag on desktop (or the magnifier button), with the selected time range shown while dragging. New **back** button and double click to return to the previous zoom.
+- **Export as image (PNG)** from the card menu and from the more info dialog toolbar.
+- Italian translation.
+- Reveal animation when a graph first loads and fade-in of the Max / Min markers. Respects the system "reduce motion" setting; turn off with `animations: false`.
+
+### Changed
+- Material design for timelines (on/off and other state entities) in the modern style: rounded segments with small gaps on a light track, Material state colours (amber for active, neutral grey for inactive, green / red for good / bad device classes), hatched pattern for unavailable and unknown, long row labels shortened with an ellipsis.
+- The bar graph interval selector moved into the chip row, so it no longer covers the graph, and it is now translated in the more info dialog.
+
 ## [v1.0.57] - 2026-12-08
 ### Changed
 - README: screenshots of the new design, and a quick start guide for installing with HACS, setting up the dashboard card (including a full-page view) and enabling and configuring the more info dialog.

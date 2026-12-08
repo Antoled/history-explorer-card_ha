@@ -1,7 +1,10 @@
 
-import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, parseColor } from "./history-default-colors";
+import { stateColors, stateColorsDark, modernStateColors, modernStateColorsDark, parseColor } from "./history-default-colors";
 import { infoPanelEnabled, isMobile, HistoryCardState } from "./history-explorer-card";
 import { ICONS, SHARED_STYLE, createMinMax } from "./history-ui.js";
+import { initCompare } from "./history-compare.js";
+import { exportImage } from "./history-export-image.js";
+import { setLanguage, i18n } from "./languages.js";
 
 // --------------------------------------------------------------------------------------
 // Clone of lit html(), don't want to pull in the entire framework
@@ -53,6 +56,7 @@ const PANEL_STYLE = SHARED_STYLE + `
     .hec-graphlist { position: relative; margin-left: -4px; margin-right: -4px; }
     .hec-graph { position: relative; }
     .hec-graph .hec-interval { position: absolute; right: 4px; top: -4px; z-index: 1; }
+    .hec-chips .hec-interval { margin-left: auto; height: 32px; align-self: center; }
     .hec-lock {
         position: absolute;
         left: 0;
@@ -185,6 +189,8 @@ function hecHookInfoPanel()
                 instance._this.querySelector(`#bx_${i}`)?.addEventListener('dblclick', instance.todayReset.bind(instance), false);
                 instance._this.querySelector(`#by_${i}`)?.addEventListener('change', instance.timeRangeSelected.bind(instance));
                 instance._this.querySelector(`#bz_${i}`)?.addEventListener('click', instance.toggleZoom.bind(instance), false);
+                instance._this.querySelector(`#bu_${i}`)?.addEventListener('click', instance.zoomBack.bind(instance), false);
+                instance._this.querySelector(`#bj_${i}`)?.addEventListener('click', () => exportImage(instance, this.hass.states[this.entityId]?.attributes?.friendly_name ?? this.entityId), false);
                 instance._this.querySelector(`#bo_${i}`)?.addEventListener('click', instance.menuClicked.bind(instance), false);
 
                 instance.ui.dateSelector[i] = instance._this.querySelector(`#bx_${i}`);
@@ -202,19 +208,9 @@ function hecHookInfoPanel()
 
             instance.pconfig.customStateColors = {};
 
-            instance.stateColors = { ...stateColors };
-            instance.stateColorsDark = { ...stateColorsDark };
-
-            instance.stateColors['off']                      = defaultGood;
-            instance.stateColors['binary_sensor.multiple']   = '#e5ad23';
-            instance.stateColors['battery_charging.off']     = defaultInactiveLight;
-            instance.stateColors['plug.off']                 = defaultInactiveLight;
-            instance.stateColors['running.off']              = defaultInactiveLight;
-            instance.stateColors['update.on']                = defaultInactiveLight;
-            instance.stateColorsDark['battery_charging.off'] = defaultInactiveDark;
-            instance.stateColorsDark['plug.off']             = defaultInactiveDark;
-            instance.stateColorsDark['running.off']          = defaultInactiveDark;
-            instance.stateColorsDark['update.on']            = defaultInactiveDark;
+            // Material palette: colored active states, neutral inactive states on a light track
+            instance.stateColors = { ...stateColors, ...modernStateColors };
+            instance.stateColorsDark = { ...stateColorsDark, ...modernStateColorsDark };
 
             if( config.stateColors ) {
                 for( let i in config.stateColors ) {
@@ -275,6 +271,9 @@ function hecHookInfoPanel()
             instance.pconfig.cursorLineColor = parseColor(config.uiColors?.cursorline ?? instance.pconfig.graphGridColor);
 
             instance.pconfig.modernStyle = true;
+            instance.pconfig.animations = config.animations !== false;
+
+            initCompare(instance);
 
             this._setupMinMax(instance);
 
@@ -300,9 +299,17 @@ function hecHookInfoPanel()
         const root = instance._this;
         const chipMin = root.querySelector('#hec-min');
         const chipMax = root.querySelector('#hec-max');
+        const chipStats = root.querySelector('#hec-stats');
+        const chipCompare = root.querySelector('#hec-compare');
+        const strip = root.querySelector('#hec-strip');
 
-        instance.pconfig.minMax = ( chipMin && chipMax ) ?
-            createMinMax(instance, chipMin, chipMax, 'more-info-panel', () => { for( let g of instance.graphs ) g.chart?.draw(); }) :
+        // Wire the chips only once, Lit keeps the same elements between renders
+        const chip = chipMin ?? chipStats ?? chipCompare;
+        if( chip?.hecWired ) return;
+        if( chip ) chip.hecWired = true;
+
+        instance.pconfig.minMax = ( chipMin || chipStats || chipCompare ) ?
+            createMinMax(instance, chipMin, chipMax, 'more-info-panel', () => { for( let g of instance.graphs ) g.chart?.draw(); }, { chipStats, strip, chipCompare }) :
             undefined;
     };
 
@@ -370,6 +377,7 @@ function hecHookInfoPanel()
             // If the entity changed without reopening the popup, then create a new graph with new settings
             if( this._recreate ) {
                 this._recreate = false;
+                this._setupMinMax(this.hec_instance);
                 this._setEntityOptions(this.hec_instance);
                 this.hec_instance.updateHistoryWithClearCache();
             }
@@ -420,7 +428,12 @@ function hecHookInfoPanel()
         const tools = hec_panel?.config?.uiLayout?.toolbar != 'hide';
         const invertZoom = hec_panel?.config?.uiLayout?.invertZoom === true;
         const interval = hec_panel?.config?.uiLayout?.interval != 'hide';
-        const minmax = hec_panel?.config?.minMax?.enabled !== false && ( type == 'line' || type == 'bar' );
+        const numeric = ( type == 'line' || type == 'bar' );
+        const minmax = hec_panel?.config?.minMax?.enabled !== false && numeric;
+        const stats = hec_panel?.config?.rangeStats?.enabled !== false && numeric;
+        const compare = hec_panel?.config?.compare?.enabled !== false && numeric;
+
+        if( !this.hec_instance ) setLanguage(this.hass.language ? this.hass.language : 'en-GB');
 
         if( hec_panel.entity !== this.entityId ) {
             hec_panel.entity = this.entityId;
@@ -440,7 +453,9 @@ function hecHookInfoPanel()
                     <button id="b2_${i}" class="hec-icon" aria-label="Next">${svgIcon(ICON_RIGHT)}</button>
                 </div>
                 <div class="hec-group" id="dr_${i}">
-                    <button id="bz_${i}" class="hec-icon" aria-label="Zoom">${svgIcon(ICON_ZOOM)}</button>
+                    <button id="bj_${i}" class="hec-icon" aria-label="${i18n('ui.tools.export_png')}" title="${i18n('ui.tools.export_png')}">${svgIcon(ICONS.download)}</button>
+                    <button id="bu_${i}" class="hec-icon" aria-label="${i18n('ui.tools.zoom_back')}" title="${i18n('ui.tools.zoom_back')}" hidden>${svgIcon(ICONS.back)}</button>
+                    <button id="bz_${i}" class="hec-icon" aria-label="Zoom" aria-pressed="false" title="${i18n('ui.tools.zoom_area')}">${svgIcon(ICON_ZOOM)}</button>
                     <button id="b${invertZoom ? 5 : 4}_${i}" class="hec-icon" aria-label="Zoom out">${svgIcon(ICON_MINUS)}</button>
                     <select id="by_${i}" class="hec-select">
                         <option value="0" hidden></option>
@@ -474,15 +489,38 @@ function hecHookInfoPanel()
                 </div>
             </div>` : '';
 
-        const chips = minmax ? html`
-            <div class="hec-chips">
+        const chipMinMax = minmax ? html`
                 <button id="hec-max" class="hec-chip hec-max" aria-pressed="false" title="Max">
                     <span class="hec-chip-icon">${svgIcon(ICON_UP)}</span><span class="hec-chip-label">Max</span><span class="hec-chip-value">–</span>
                 </button>
                 <button id="hec-min" class="hec-chip hec-min" aria-pressed="false" title="Min">
                     <span class="hec-chip-icon">${svgIcon(ICON_DOWN)}</span><span class="hec-chip-label">Min</span><span class="hec-chip-value">–</span>
-                </button>
-            </div>` : '';
+                </button>` : '';
+
+        const chipStats = stats ? html`
+                <button id="hec-stats" class="hec-chip hec-stats" aria-pressed="false">
+                    <span class="hec-chip-icon">${svgIcon(ICONS.sigma)}</span><span class="hec-chip-label">${i18n('ui.tools.stats')}</span>
+                </button>` : '';
+
+        const chipCompare = compare ? html`
+                <span class="hec-chip-wrap"><button id="hec-compare" class="hec-chip hec-compare" aria-pressed="false" aria-haspopup="menu">
+                    <span class="hec-chip-icon">${svgIcon(ICONS.compare)}</span><span class="hec-chip-label">${i18n('ui.tools.compare')}</span><span class="hec-chip-value" style="display:none"></span>
+                </button></span>` : '';
+
+        const intervalSel = html`
+                        <select id="bd-0" class="hec-interval" style="display:${(type == 'bar' && interval) ? 'block' : 'none'}">
+                            <option value="0">${i18n('ui.interval._10m')}</option>
+                            <option value="1" selected>${i18n('ui.interval.hourly')}</option>
+                            <option value="2">${i18n('ui.interval.daily')}</option>
+                            <option value="3">${i18n('ui.interval.monthly')}</option>
+                            <option value="4">${i18n('ui.interval.rawline')}</option>
+                        </select>`;
+
+        const hasChips = minmax || stats || compare;
+
+        const chips = hasChips ? html`
+            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${intervalSel}</div>
+            ${stats ? html`<div id="hec-strip" class="hec-stats-strip" hidden></div>` : ''}` : '';
 
         return html`
             <div id="maincard" class="hec-panel" style="display:${(hec_panel.show === false) ? 'none' : 'block'}">
@@ -490,13 +528,7 @@ function hecHookInfoPanel()
                 ${chips}
                 <div id="graphlist" class="hec-graphlist">
                     <div class="hec-graph">
-                        <select id="bd-0" class="hec-interval" style="display:${(type == 'bar' && interval) ? 'block' : 'none'}">
-                            <option value="0">10m</option>
-                            <option value="1" selected>Hourly</option>
-                            <option value="2">Daily</option>
-                            <option value="3">Monthly</option>
-                            <option value="4">As line</option>
-                        </select>
+                        ${hasChips ? '' : intervalSel}
                         <button id="ca-0" class="hec-lock" style="display:${(type == 'line' || type == 'bar') ? 'block' : 'none'}">
                             <svg style="display:none" width="16" height="16" viewBox="0 0 24 24"><path fill="var(--secondary-text-color)" d="${ICON_LOCK}" /></svg>
                         </button>

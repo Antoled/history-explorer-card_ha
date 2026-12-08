@@ -12,20 +12,31 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Works again on Home Assistant 2025.5 and later**, including the replacement of the history graph in the more info dialog.
 - **Max / Min chips** on line and bar graphs. They show the highest and lowest value in the visible range and when it happened. Click a chip to mark it on the graph with a dashed line and a label.
 - **Modern design** for both the dashboard card and the more info dialog: rounded toolbar with Material icons, theme colours in light and dark mode, gradient fill under lines.
+- **Statistics for the visible range**: mean, change, energy (for power sensors in W / kW) and consumption (for meters in kWh, m³…), totals for bar graphs.
+- **Compare with a previous period**: overlay the previous day, week, month, year or any date you pick, with the difference shown in the statistics.
+- **Material timelines** for on/off entities: rounded segments on a light track, coloured active states, hatched unavailable periods.
+- **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
+- **Export as image (PNG)** from the card menu or the more info dialog.
+- **Italian translation**, and a short reveal animation when a graph first loads.
 
 | Dashboard card (light) | Dashboard card (dark) |
 |:---:|:---:|
 | ![Dashboard card, light theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-light.png) | ![Dashboard card, dark theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-dark.png) |
 
-| More info dialog (light) | More info dialog (dark) | Phone |
-|:---:|:---:|:---:|
-| ![More info dialog, light theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-light.png) | ![More info dialog, dark theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-dark.png) | ![Dashboard card on a phone](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-mobile-light.png) |
+| More info dialog, energy compared with yesterday | More info dialog (dark) |
+|:---:|:---:|
+| ![More info dialog, light theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-light.png) | ![More info dialog, dark theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-dark.png) |
+
+| On/off timeline in the more info dialog | Phone |
+|:---:|:---:|
+| ![Timeline of a motion sensor](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-timeline-light.png) | ![Dashboard card on a phone](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-mobile-light.png) |
 
 - [Quick start](#quick-start)
   - [1. Install](#1-install)
   - [2. Set up the dashboard card](#2-set-up-the-dashboard-card)
   - [3. Set up the more info dialog](#3-set-up-the-more-info-dialog)
   - [4. Max / Min chips and style options](#4-max--min-chips-and-style-options)
+  - [5. Statistics, comparison, zoom and export](#5-statistics-comparison-zoom-and-export)
 - [Usage](#usage)
   - [Overriding the HA more info history](#overriding-the-ha-more-info-history)
 - [Install and configuration](#install-and-configuration)
@@ -157,6 +168,37 @@ minMax:
 uiLayout:
   style: classic     # use the original look instead of the new design
 ```
+
+### 5. Statistics, comparison, zoom and export
+
+**Σ Statistics** shows a row of values for the visible range, computed on the full-resolution history (not on the thinned-out points drawn on long ranges):
+
+| Graph | Values |
+|---|---|
+| Line graph | Mean (time weighted), Change (last minus first value) |
+| Power sensor (W, kW) | also **Energy**: the power integrated over time, in Wh / kWh |
+| Meter on a line graph (kWh, m³, L…) | also **Consumption**: the sum of the increases, meter resets are ignored |
+| Bar graph (e.g. `total_increasing` energy) | **Total** of the visible bars and **Avg / bar** |
+
+**Compare** overlays the same time window from the past: previous day, week, month, year, or a date you pick. Line graphs get a dashed line, bar graphs a lighter bar next to each bar. With statistics on, every value also shows the compared value and, for energy and totals, the difference in percent. The comparison applies to all graphs of the card; panning and zooming keep it in sync.
+
+**Zoom to an area**: press the magnifier button and drag across a graph, or hold **Ctrl** and drag on desktop. The selected time range is shown while you drag. The **↶** button that appears in the toolbar, or a double click on a graph, goes back to the previous zoom.
+
+**Export as image**: *Export as image (PNG)* in the **⌄** menu of the card, or the download button in the more info dialog, saves all visible graphs in one PNG with the title, the time range, the active comparison and the statistics.
+
+Options (the same keys work in the card and under `infoPanel:` for the more info dialog):
+
+```yaml
+type: custom:history-explorer-card
+rangeStats:
+  enabled: false     # hide the Statistics chip
+compare:
+  enabled: false     # hide the Compare chip
+  default: day       # or start with a comparison on: day, week, month or year (card only)
+animations: false    # no reveal animation when graphs load
+```
+
+On/off timelines use the new Material colours in the modern style. Your own `stateColors` still take priority, and `uiLayout: style: classic` keeps the original colours.
 
 ## Usage
 

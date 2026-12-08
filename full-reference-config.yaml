@@ -258,8 +258,26 @@ uiColors:
 # You will have to set the options here (which can be much the same as history explorer card options elsewhere in this config), then you will click "Enable history info panel" on this card, and all HA history info panels will be replaced with history explorer graphs
 infoPanel: {}
 
+# Max / Min chips above line and bar graphs
+minMax:
+  enabled: true
+
+# Statistics chip: mean, change, energy / consumption for the visible range, totals for bar graphs
+rangeStats:
+  enabled: true
+
+# Compare chip: overlay a previous period. default can be day, week, month or year to start with a comparison on.
+compare:
+  enabled: true
+  default: undefined
+
+# Reveal animation when graphs load, and fade-in of the Max / Min markers
+animations: true
+
 # You can use these to configure where various UI elements of the card will be displayed, or hide them completely.
 uiLayout:
+  # 'modern' (default) or 'classic' for the original look
+  style: 'modern'
   # Location of the toolbar, including date and interval selector. Options are: top, bottom, both, or hide
   toolbar: 'top'
   # Location of the entity selector. Options are: top, bottom, both, or hide

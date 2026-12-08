@@ -11,7 +11,7 @@
 export const MIN_COLOR = '#1e88e5';
 export const MAX_COLOR = '#f4511e';
 
-function hexToRgba(hex, alpha)
+export function hexToRgba(hex, alpha)
 {
     if( typeof hex !== 'string' ) return null;
     let h = hex.trim();
@@ -33,6 +33,7 @@ function findExtremes(chart)
     let min = null, max = null, count = 0;
 
     chart.data.datasets.forEach((dataset, di) => {
+        if( dataset.isCompare ) return;
         if( !chart.isDatasetVisible(di) ) return;
         count++;
         const meta = chart.getDatasetMeta(di);
@@ -69,11 +70,12 @@ function roundRect(ctx, x, y, w, h, r)
     ctx.closePath();
 }
 
-function drawMarker(chart, p, color, text, above)
+function drawMarker(chart, p, color, text, above, alpha = 1)
 {
     const { ctx, chartArea: { top, bottom, left, right } } = chart;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
 
     // Dashed reference line across the whole graph
     ctx.lineWidth = 1;
@@ -157,11 +159,80 @@ export const minmax_plugin = {
 
         if( mm.onUpdate ) mm.onUpdate(e);
 
+        if( mm.onDraw ) mm.onDraw(chart);
+
         const fmt = mm.format ?? (v => String(v));
 
-        if( mm.showMax && e.max ) drawMarker(chart, e.max, MAX_COLOR, fmt(e.max.value, e.max.unit), true);
+        // Fade the markers in when they are switched on
+        const alphaOf = (which) => {
+            const t = mm.fadeStart?.[which];
+            if( !t ) return 1;
+            const a = Math.min(1, (performance.now() - t) / 220);
+            if( a < 1 ) {
+                if( !chart.hecFadeQueued ) {
+                    chart.hecFadeQueued = true;
+                    requestAnimationFrame(() => { chart.hecFadeQueued = false; chart.draw(); });
+                }
+            } else
+                mm.fadeStart[which] = 0;
+            return a;
+        };
+
+        if( mm.showMax && e.max ) drawMarker(chart, e.max, MAX_COLOR, fmt(e.max.value, e.max.unit), true, alphaOf('max'));
         if( mm.showMin && e.min && (!mm.showMax || !e.max || e.min.x !== e.max.x || e.min.y !== e.max.y) )
-            drawMarker(chart, e.min, MIN_COLOR, fmt(e.min.value, e.min.unit), false);
+            drawMarker(chart, e.min, MIN_COLOR, fmt(e.min.value, e.min.unit), false, alphaOf('min'));
+    }
+
+};
+
+
+// --------------------------------------------------------------------------------------
+// Chartjs reveal animation plugin
+//
+// The first time a graph receives data, it is drawn progressively from left to right.
+// Panning and zooming stay instant.
+// --------------------------------------------------------------------------------------
+
+const reducedMotion = () => {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch( e ) { return false; }
+};
+
+export function startReveal(chart, duration = 650)
+{
+    if( reducedMotion() ) return;
+    chart.hecReveal = { start: performance.now(), duration };
+    const step = () => {
+        if( !chart.hecReveal ) return;
+        chart.draw();
+        if( performance.now() - chart.hecReveal.start < chart.hecReveal.duration ) requestAnimationFrame(step);
+        else { chart.hecReveal = null; chart.draw(); }
+    };
+    requestAnimationFrame(step);
+}
+
+export const reveal_plugin = {
+
+    id: 'hecreveal',
+
+    beforeDatasetsDraw: (chart) => {
+        const r = chart.hecReveal;
+        if( !r ) return;
+        const p = Math.min(1, (performance.now() - r.start) / r.duration);
+        const e = 1 - Math.pow(1 - p, 3);
+        const { ctx, chartArea: { left, right, top, bottom } } = chart;
+        ctx.save();
+        r.clipped = true;
+        ctx.beginPath();
+        ctx.rect(left - 2, top - 20, (right - left + 4) * e, bottom - top + 40);
+        ctx.clip();
+    },
+
+    afterDatasetsDraw: (chart) => {
+        const r = chart.hecReveal;
+        if( r?.clipped ) {
+            r.clipped = false;
+            chart.ctx.restore();
+        }
     }
 
 };

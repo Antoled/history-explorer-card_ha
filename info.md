@@ -1,6 +1,6 @@
 # History explorer card
 
-An interactive history card for Home Assistant: slide through your entire history, zoom into the details and compare entities on aligned graphs. This fork works on current Home Assistant releases and adds **Max / Min** markers and a modern design, for both the dashboard card and the more info dialog.
+An interactive history card for Home Assistant: slide through your entire history, zoom into the details and compare entities on aligned graphs. This fork works on current Home Assistant releases and adds **Max / Min** markers, **statistics** for the visible range (including energy), **comparison** with a previous period or a chosen date, area zoom, PNG export, Material timelines and a modern design, for both the dashboard card and the more info dialog.
 
 ![Dashboard card](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-light.png)
 
