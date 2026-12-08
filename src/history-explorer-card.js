@@ -6,6 +6,7 @@ import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
 import { vertline_plugin } from "./history-chart-vline.js";
+import { minmax_plugin } from "./history-chart-minmax.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
@@ -1539,7 +1540,9 @@ export class HistoryCardState {
                             maxRotation: 0
                         },
                         gridLines: {
-                            color: this.pconfig.graphGridColor
+                            color: this.pconfig.graphGridColor,
+                            display: !( this.pconfig.panelStyle && ( graphtype == 'line' || graphtype == 'bar' ) ),
+                            drawBorder: !this.pconfig.panelStyle
                         },
                         stacked: config?.stacked
                     }],
@@ -1561,7 +1564,9 @@ export class HistoryCardState {
                             stepSize: config?.ystepSize ?? undefined
                         },
                         gridLines: {
-                            color: ( graphtype == 'line' || graphtype == 'bar' || datasets.length > 1 ) ? this.pconfig.graphGridColor : 'rgba(0,0,0,0)'
+                            color: ( graphtype == 'line' || graphtype == 'bar' || datasets.length > 1 ) ? this.pconfig.graphGridColor : 'rgba(0,0,0,0)',
+                            drawBorder: !this.pconfig.panelStyle,
+                            ...( this.pconfig.panelStyle ? { zeroLineColor: this.pconfig.graphGridColor } : {} )
                         },
                         scaleLabel: {
                             display: scaleUnit !== undefined && scaleUnit !== '' && this.pconfig.labelsVisible,
@@ -1656,11 +1661,14 @@ export class HistoryCardState {
                 plugins: {
                     vertline: {
                         color: this.pconfig.cursorLineColor
+                    },
+                    minmax: {
+                        markerOutline: this.ui.darkMode ? '#1c1c1c' : '#ffffff'
                     }
                 }
             },
 
-            plugins: [vertline_plugin]
+            plugins: [vertline_plugin, minmax_plugin]
 
         });
 

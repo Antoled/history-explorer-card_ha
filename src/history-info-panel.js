@@ -20,6 +20,176 @@ const html = litHtml(1);
 
 
 // --------------------------------------------------------------------------------------
+// Icons and styles for the more-info panel
+// --------------------------------------------------------------------------------------
+
+const ICON_LEFT  = 'M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z';
+const ICON_RIGHT = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
+const ICON_ZOOM  = 'M15.5,14L20.5,19L19,20.5L14,15.5V14.71L13.73,14.43C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.43,13.73L14.71,14H15.5M9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14M12,10H10V12H9V10H7V9H9V7H10V9H12V10Z';
+const ICON_MINUS = 'M19,13H5V11H19V13Z';
+const ICON_PLUS  = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
+const ICON_UP    = 'M7,15L12,10L17,15H7Z';
+const ICON_DOWN  = 'M7,10L12,15L17,10H7Z';
+const ICON_LOCK  = 'M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z';
+
+const svgIcon = (d) => html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="${d}"></path></svg>`;
+
+const PANEL_STYLE = `
+    .hec-panel {
+        margin-bottom: 16px;
+        padding-inline: var(--ha-space-6, 0px);
+        font-family: var(--ha-font-family-body, Roboto, sans-serif);
+        color: var(--primary-text-color);
+    }
+    .hec-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+    .hec-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 999px;
+        background: var(--secondary-background-color, rgba(127,127,127,0.12));
+    }
+    .hec-group button, .hec-group select, .hec-chip, .hec-interval, .hec-lock {
+        font: inherit;
+        color: inherit;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .hec-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: 50%;
+        transition: background-color 120ms ease;
+    }
+    .hec-date {
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 16px;
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+    .hec-select {
+        height: 32px;
+        padding: 0 6px;
+        border-radius: 16px;
+        font-size: 14px;
+        font-weight: 500;
+        max-width: 96px;
+        outline: none;
+    }
+    .hec-select option {
+        color: var(--primary-text-color);
+        background-color: var(--card-background-color, var(--ha-card-background, #fff));
+    }
+    .hec-icon:hover, .hec-date:hover, .hec-select:hover {
+        background-color: rgba(127,127,127,0.16);
+    }
+    .hec-group button:focus-visible, .hec-group select:focus-visible, .hec-chip:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+    .hec-chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+    }
+    .hec-chip {
+        --hec-chip-color: var(--primary-color);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 32px;
+        padding: 0 12px 0 6px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127,127,127,0.3));
+        font-size: 13px;
+        transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .hec-chip.hec-max { --hec-chip-color: #f4511e; }
+    .hec-chip.hec-min { --hec-chip-color: #1e88e5; }
+    .hec-chip-icon { display: inline-flex; color: var(--hec-chip-color); }
+    .hec-chip-label { font-weight: 500; }
+    .hec-chip-value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+    .hec-chip:hover { background-color: rgba(127,127,127,0.10); }
+    .hec-chip[aria-pressed="true"] {
+        border-color: transparent;
+        background-color: color-mix(in srgb, var(--hec-chip-color) 16%, transparent);
+    }
+    .hec-chip[aria-pressed="true"] .hec-chip-value { color: var(--primary-text-color); }
+    .hec-graphlist { position: relative; margin-left: -4px; margin-right: -4px; }
+    .hec-graph { position: relative; }
+    .hec-interval {
+        position: absolute;
+        right: 4px;
+        top: -4px;
+        z-index: 1;
+        height: 26px;
+        padding: 0 6px;
+        border-radius: 13px;
+        font-size: 12px;
+        background: var(--secondary-background-color, rgba(127,127,127,0.12));
+    }
+    .hec-lock {
+        position: absolute;
+        left: 0;
+        top: -4px;
+        padding: 4px;
+        border-radius: 50%;
+    }
+`;
+
+let hec_sheet = null;
+
+function ensurePanelStyles(root)
+{
+    if( !root || root.hec_styled ) return;
+    root.hec_styled = true;
+    try {
+        if( !hec_sheet ) {
+            hec_sheet = new CSSStyleSheet();
+            hec_sheet.replaceSync(PANEL_STYLE);
+        }
+        root.adoptedStyleSheets = [ ...root.adoptedStyleSheets, hec_sheet ];
+    } catch( e ) {
+        const style = document.createElement('style');
+        style.textContent = PANEL_STYLE;
+        root.appendChild(style);
+    }
+}
+
+function readMinMaxState()
+{
+    try {
+        const d = JSON.parse(window.localStorage.getItem('history-explorer-panel-minmax'));
+        return { min: !!d?.min, max: !!d?.max };
+    } catch( e ) {
+        return { min: false, max: false };
+    }
+}
+
+function writeMinMaxState(s)
+{
+    try { window.localStorage.setItem('history-explorer-panel-minmax', JSON.stringify(s)); } catch( e ) {}
+}
+
+
+// --------------------------------------------------------------------------------------
 // HA history more info panel override
 // --------------------------------------------------------------------------------------
 
@@ -84,7 +254,7 @@ function hecHookInfoPanel()
                 entities[0].fill = entityOptions?.fill ?? c.fill;
             }
 
-            entities[0].width = entityOptions?.width ?? 1.001;
+            entities[0].width = entityOptions?.width ?? 2;
             entities[0].lineMode = entityOptions?.lineMode;
             entities[0].scale = entityOptions?.scale;
 
@@ -209,6 +379,10 @@ function hecHookInfoPanel()
             instance.pconfig.graphGridColor  = parseColor(config.uiColors?.gridlines ?? (instance.ui.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"));
             instance.pconfig.cursorLineColor = parseColor(config.uiColors?.cursorline ?? instance.pconfig.graphGridColor);
 
+            instance.pconfig.panelStyle = true;
+
+            this._setupMinMax(instance);
+
             this._setEntityOptions(instance);
 
             instance.contentValid = true;
@@ -224,6 +398,72 @@ function hecHookInfoPanel()
                 instance.setStepSize(true);
             });
             ro.observe(this);
+    };
+
+    __fn.prototype._setupMinMax = function(instance)
+    {
+        const root = instance._this;
+        const chipMin = root.querySelector('#hec-min');
+        const chipMax = root.querySelector('#hec-max');
+
+        if( !chipMin || !chipMax ) {
+            instance.pconfig.minMax = undefined;
+            return;
+        }
+
+        const moment = window.HXLocal_moment;
+        const state = readMinMaxState();
+        const lang = instance._hass?.locale?.language ?? instance._hass?.language;
+        const digits = instance.pconfig.roundingPrecision;
+
+        const formatValue = (v, unit) => {
+            let s;
+            try { s = v.toLocaleString(lang, { maximumFractionDigits: digits }); } catch( e ) { s = String(Math.round(v * 10 ** digits) / 10 ** digits); }
+            return unit ? `${s} ${unit}` : s;
+        };
+
+        const formatTime = (t) => {
+            const m = moment(t);
+            if( !m.isValid() ) return '';
+            const days = moment(instance.endTime).diff(moment(instance.startTime), 'hours') > 24;
+            return m.format(days ? 'D MMM HH:mm' : 'HH:mm');
+        };
+
+        const sync = () => {
+            chipMin.setAttribute('aria-pressed', String(state.min));
+            chipMax.setAttribute('aria-pressed', String(state.max));
+            instance.pconfig.minMax.showMin = state.min;
+            instance.pconfig.minMax.showMax = state.max;
+        };
+
+        let last = '';
+
+        instance.pconfig.minMax = {
+            showMin: state.min,
+            showMax: state.max,
+            format: formatValue,
+            onUpdate: (e) => {
+                const txt = (p) => p ? `${formatValue(p.value, p.unit)} · ${formatTime(p.time)}` : '–';
+                const tMin = txt(e.min), tMax = txt(e.max);
+                const key = tMin + '|' + tMax;
+                if( key === last ) return;
+                last = key;
+                chipMin.querySelector('.hec-chip-value').textContent = tMin;
+                chipMax.querySelector('.hec-chip-value').textContent = tMax;
+            }
+        };
+
+        const toggle = (which) => {
+            state[which] = !state[which];
+            writeMinMaxState(state);
+            sync();
+            for( let g of instance.graphs ) g.chart?.draw();
+        };
+
+        chipMin.addEventListener('click', () => toggle('min'));
+        chipMax.addEventListener('click', () => toggle('max'));
+
+        sync();
     };
 
     function getDomainForEntity(entity)
@@ -337,14 +577,10 @@ function hecHookInfoPanel()
 
         const h = calcGraphHeight(type);
 
-        const optColor = 'var(--primary-text-color)';
-        const optBack = 'var(--card-background-color)';
-
-        const bgcol = parseColor(hec_panel?.config?.uiColors?.buttons ?? getComputedStyle(document.body).getPropertyValue('--primary-color') + '1f');
-        const cbcol = parseColor(hec_panel?.config?.uiColors?.closeButton ?? '#0000001f');
         const tools = hec_panel?.config?.uiLayout?.toolbar != 'hide';
         const invertZoom = hec_panel?.config?.uiLayout?.invertZoom === true;
         const interval = hec_panel?.config?.uiLayout?.interval != 'hide';
+        const minmax = hec_panel?.config?.minMax?.enabled !== false && ( type == 'line' || type == 'bar' );
 
         if( hec_panel.entity !== this.entityId ) {
             hec_panel.entity = this.entityId;
@@ -352,93 +588,83 @@ function hecHookInfoPanel()
             if( this.hec_instance ) this._recreate = true;
         }
 
+        ensurePanelStyles(this.renderRoot);
+
         const i = 0;
 
-        if( tools ) {
-
-            return html`
-                <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px;padding-inline:var(--ha-space-6, 0px)">
-                <div style="margin-bottom:10px;width:100%;min-height:30px;text-align:center;display:block;line-height:normal;">
-                    <div id="dl_${i}" style="background-color:${bgcol};float:left;margin-left:${isMobile ? -12 : -4}px;display:inline-block;padding-left:10px;padding-right:10px;">
-                        <button id="b1_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px"><</button>
-                        <button id="bx_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px">-</button>
-                        <button id="b2_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px">></button>
-                    </div>
-                    <div id="dr_${i}" style="background-color:${bgcol};float:right;margin-right:${isMobile ? -12 : -4}px;display:inline-block;padding-left:${isMobile ? 5 : 10}px;padding-right:10px;">
-                        <button id="bz_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000"><svg width="24" height="24" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M15.5,14L20.5,19L19,20.5L14,15.5V14.71L13.73,14.43C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.43,13.73L14.71,14H15.5M9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14M12,10H10V12H9V10H7V9H9V7H10V9H12V10Z" /></svg></button>
-                        <button id="b${invertZoom ? 5 : 4}_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px">-</button>
-                        <select id="by_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px;max-width:83px">
-                            <option value="0" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="1" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="2" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="3" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="4" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="5" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="6" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="7" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="8" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="9" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="10" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="11" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="12" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="24" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="48" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="72" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="96" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="120" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="144" style="color:${optColor};background-color:${optBack}" hidden></option>
-                            <option value="168" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="336" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="504" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="720" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="2184" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="4368" style="color:${optColor};background-color:${optBack}"></option>
-                            <option value="8760" style="color:${optColor};background-color:${optBack}"></option>
-                        </select>
-                        <button id="b${invertZoom ? 4 : 5}_${i}" style="margin:0px;border:0px solid black;color:inherit;background-color:#00000000;height:30px">+</button>
-                    </div>
+        const toolbar = tools ? html`
+            <div class="hec-toolbar">
+                <div class="hec-group" id="dl_${i}">
+                    <button id="b1_${i}" class="hec-icon" aria-label="Previous">${svgIcon(ICON_LEFT)}</button>
+                    <button id="bx_${i}" class="hec-date">-</button>
+                    <button id="b2_${i}" class="hec-icon" aria-label="Next">${svgIcon(ICON_RIGHT)}</button>
                 </div>
-                <div id='graphlist' style="margin-left:-2px;margin-right:-10px">
-                    <div>
-                        <select id='bd-0' style="display:${(type == 'bar' && interval) ? 'block' : 'none'};position:relative;float:right;width:80px;right:10px;color:var(--primary-text-color);background-color:${cbcol};border:0px solid black;">
-                            <option value="0" style="color:${optColor};background-color:${optBack}">10m</option>
-                            <option value="1" style="color:${optColor};background-color:${optBack}" selected>Hourly</option>
-                            <option value="2" style="color:${optColor};background-color:${optBack}">Daily</option>
-                            <option value="3" style="color:${optColor};background-color:${optBack}">Monthly</option>
-                            <option value="4" style="color:${optColor};background-color:${optBack}">As line</option>
+                <div class="hec-group" id="dr_${i}">
+                    <button id="bz_${i}" class="hec-icon" aria-label="Zoom">${svgIcon(ICON_ZOOM)}</button>
+                    <button id="b${invertZoom ? 5 : 4}_${i}" class="hec-icon" aria-label="Zoom out">${svgIcon(ICON_MINUS)}</button>
+                    <select id="by_${i}" class="hec-select">
+                        <option value="0" hidden></option>
+                        <option value="1"></option>
+                        <option value="2"></option>
+                        <option value="3" hidden></option>
+                        <option value="4" hidden></option>
+                        <option value="5" hidden></option>
+                        <option value="6"></option>
+                        <option value="7" hidden></option>
+                        <option value="8" hidden></option>
+                        <option value="9" hidden></option>
+                        <option value="10" hidden></option>
+                        <option value="11" hidden></option>
+                        <option value="12"></option>
+                        <option value="24"></option>
+                        <option value="48"></option>
+                        <option value="72"></option>
+                        <option value="96" hidden></option>
+                        <option value="120" hidden></option>
+                        <option value="144" hidden></option>
+                        <option value="168"></option>
+                        <option value="336"></option>
+                        <option value="504"></option>
+                        <option value="720"></option>
+                        <option value="2184"></option>
+                        <option value="4368"></option>
+                        <option value="8760"></option>
+                    </select>
+                    <button id="b${invertZoom ? 4 : 5}_${i}" class="hec-icon" aria-label="Zoom in">${svgIcon(ICON_PLUS)}</button>
+                </div>
+            </div>` : '';
+
+        const chips = minmax ? html`
+            <div class="hec-chips">
+                <button id="hec-max" class="hec-chip hec-max" aria-pressed="false" title="Max">
+                    <span class="hec-chip-icon">${svgIcon(ICON_UP)}</span><span class="hec-chip-label">Max</span><span class="hec-chip-value">–</span>
+                </button>
+                <button id="hec-min" class="hec-chip hec-min" aria-pressed="false" title="Min">
+                    <span class="hec-chip-icon">${svgIcon(ICON_DOWN)}</span><span class="hec-chip-label">Min</span><span class="hec-chip-value">–</span>
+                </button>
+            </div>` : '';
+
+        return html`
+            <div id="maincard" class="hec-panel" style="display:${(hec_panel.show === false) ? 'none' : 'block'}">
+                ${toolbar}
+                ${chips}
+                <div id="graphlist" class="hec-graphlist">
+                    <div class="hec-graph">
+                        <select id="bd-0" class="hec-interval" style="display:${(type == 'bar' && interval) ? 'block' : 'none'}">
+                            <option value="0">10m</option>
+                            <option value="1" selected>Hourly</option>
+                            <option value="2">Daily</option>
+                            <option value="3">Monthly</option>
+                            <option value="4">As line</option>
                         </select>
-                        <button id='ca-0' style="display:${(type == 'line' || type == 'bar') ? 'block' : 'none'};position:absolute;margin-left:-12px;background:none;opacity:1.0;border:0px solid black;">
-                            <svg style='display:none' width="18" height="18" viewBox="0 0 24 24"><path fill="var(--primary-text-color)" d="M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z" /></svg>
+                        <button id="ca-0" class="hec-lock" style="display:${(type == 'line' || type == 'bar') ? 'block' : 'none'}">
+                            <svg style="display:none" width="16" height="16" viewBox="0 0 24 24"><path fill="var(--secondary-text-color)" d="${ICON_LOCK}" /></svg>
                         </button>
-                        <canvas id="graph0" height="${h}px" style='touch-action:pan-y'></canvas>
+                        <canvas id="graph0" height="${h}px" style="touch-action:pan-y"></canvas>
                     </div>
                 </div>
-                </div>
-                `;
-
-        } else {
-
-            return html`
-                <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px;padding-inline:var(--ha-space-6, 0px)">
-                <div id='graphlist' style="margin-left:-2px;margin-right:-10px">
-                    <div>
-                        <select id='bd-0' style="display:${(type == 'bar' && interval) ? 'block' : 'none'};position:relative;float:right;width:80px;right:10px;color:var(--primary-text-color);background-color:${cbcol};border:0px solid black;">
-                            <option value="0" style="color:${optColor};background-color:${optBack}">10m</option>
-                            <option value="1" style="color:${optColor};background-color:${optBack}" selected>Hourly</option>
-                            <option value="2" style="color:${optColor};background-color:${optBack}">Daily</option>
-                            <option value="3" style="color:${optColor};background-color:${optBack}">Monthly</option>
-                            <option value="4" style="color:${optColor};background-color:${optBack}">As line</option>
-                        </select>
-                        <button id='ca-0' style="display:${(type == 'line' || type == 'bar') ? 'block' : 'none'};position:absolute;margin-top:-6px;margin-left:-12px;background:none;opacity:1.0;border:0px solid black;">
-                            <svg style='display:none' width="18" height="18" viewBox="0 0 24 24"><path fill="var(--primary-text-color)" d="M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z" /></svg>
-                        </button>
-                        <canvas id="graph0" height="${h}px" style='touch-action:pan-y'></canvas>
-                    </div>
-                </div>
-                </div>
-                `;
-
-        }
+            </div>
+            `;
     };
 
     function readLocalConfig()

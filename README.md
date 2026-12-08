@@ -70,6 +70,14 @@ The card is capable of replacing the history graph in the HA more info popup tha
 
 Please refer to [this post](https://community.home-assistant.io/t/new-interactive-history-explorer-custom-card/369450/378) on the HA forums for more information on how to enable and configure the option.
 
+For line and bar graphs, the more info panel shows **Max** and **Min** chips above the graph. Each chip shows the highest or lowest value in the visible time range and when it happened. Click a chip to draw a dashed reference line and a value label for it on the graph. Your choice is remembered in the browser. To hide the chips, add this to the card that configures the panel:
+
+```yaml
+infoPanel:
+  minMax:
+    enabled: false
+```
+
 ## Install and configuration
 
 ### HACS
