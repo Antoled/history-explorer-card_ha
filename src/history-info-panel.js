@@ -272,6 +272,7 @@ function hecHookInfoPanel()
 
             instance.pconfig.modernStyle = true;
             instance.pconfig.animations = config.animations !== false;
+            instance.pconfig.autoFitY = config.autoFitY !== false;
 
             initCompare(instance);
 

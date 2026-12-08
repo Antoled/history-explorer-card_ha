@@ -3,6 +3,14 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.59] - 2026-12-08
+### Fixed
+- The Y axis now fits the data in the visible time range. Before, it was computed on all the loaded data (whole days), so when zooming into a few hours the scale stayed as wide as the biggest peak of the day.
+- After a zoom to an area, the Y axis was left frozen at the values it had before the zoom. It now adapts again, like after dragging (unless it is locked with the 🔒 button).
+
+### Added
+- `autoFitY: false` restores the previous behaviour (scale computed on all loaded data). Fixed limits with `ymin` / `ymax`, the 🔒 lock and Shift + wheel zoom keep working as before.
+
 ## [v1.0.58] - 2026-12-08
 ### Added
 - **Statistics** chip on line and bar graphs (card and more info dialog): mean, change, energy for power sensors (W / kW integrated over time), consumption for meters (kWh, m³, L…), total and average per bar for bar graphs. Computed on full-resolution history. Hide with `rangeStats: enabled: false`.

@@ -245,7 +245,7 @@ On/off timelines use the new Material colours in the modern style. Your own `sta
 | Zoom the time range | Ctrl + mouse wheel, or the – / + buttons | – / + buttons |
 | Zoom to an area | Ctrl + drag, or 🔍 then drag | 🔍 then drag |
 | Back to the previous zoom | ↶ button or double click on the graph | ↶ button |
-| Zoom the Y axis | Shift + mouse wheel over the graph | – |
+| Zoom the Y axis (it otherwise fits the visible data automatically) | Shift + mouse wheel over the graph | – |
 | Move the Y axis | Shift + drag | – |
 | Lock the Y axis | 🔒 button at the top left of the graph | 🔒 button |
 | Show the individual samples | Hold Alt while hovering a line | – |
@@ -366,6 +366,7 @@ compare:
   enabled: true                   # Compare chip
   default: day                    # start with a comparison: day, week, month or year (omit for none)
 animations: true                  # reveal animation and marker fade-in
+autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
 
 # ---------------------------------------------------------------------------------------
 # Time range and refresh
@@ -497,6 +498,7 @@ infoPanel:
   compare:
     enabled: true                 # Compare chip
   animations: true
+  autoFitY: true                  # fit the Y axis to the visible time range
   uiLayout:
     toolbar: show                 # hide to remove the toolbar
     invertZoom: false

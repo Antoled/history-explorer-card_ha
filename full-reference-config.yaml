@@ -109,6 +109,7 @@ compare:
   enabled: true                   # Compare chip
   default: day                    # start with a comparison: day, week, month or year (omit for none)
 animations: true                  # reveal animation and marker fade-in
+autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
 
 # ---------------------------------------------------------------------------------------
 # Time range and refresh
@@ -230,6 +231,7 @@ infoPanel:
   compare:
     enabled: true                 # Compare chip
   animations: true
+  autoFitY: true                  # fit the Y axis to the visible time range
   uiLayout:
     toolbar: show                 # hide to remove the toolbar
     invertZoom: false

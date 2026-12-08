@@ -18,7 +18,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.58';
+const Version = '1.0.59';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1559,6 +1559,47 @@ export class HistoryCardState {
             return [label, moment(d[0]).format(this.i18n.styleDateTimeTooltip), moment(d[1]).format(this.i18n.styleDateTimeTooltip)];
     }
 
+    // Y axis limits from the samples inside the visible time range. User fixed limits
+    // (ymin / ymax, locked axis, Shift + wheel zoom, panning) are kept.
+    fitYToVisible(scale, graphtype)
+    {
+        const ticks = scale.options.ticks;
+        const fixMin = ticks.min !== undefined && ticks.min !== null;
+        const fixMax = ticks.max !== undefined && ticks.max !== null;
+        if( fixMin && fixMax ) return;
+
+        const t0 = moment(this.startTime).valueOf(), t1 = moment(this.endTime).valueOf();
+        const toMs = (x) => ( typeof x === 'number' ) ? x : ( x && typeof x.valueOf() === 'number' ) ? x.valueOf() : moment(x).valueOf();
+        const chart = scale.chart;
+
+        let lo = Infinity, hi = -Infinity;
+        chart.data.datasets.forEach((ds, i) => {
+            if( !chart.isDatasetVisible(i) || !Array.isArray(ds.data) ) return;
+            let before = null;
+            for( const d of ds.data ) {
+                const y = Number(d?.y);
+                if( !isFinite(y) ) continue;
+                const t = toMs(d.x);
+                if( t < t0 ) { before = y; continue; }
+                if( before !== null && graphtype == 'line' ) { lo = Math.min(lo, before); hi = Math.max(hi, before); before = null; }
+                if( t > t1 ) {
+                    // The line continues to the next sample outside the view
+                    if( graphtype == 'line' ) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+                    break;
+                }
+                lo = Math.min(lo, y); hi = Math.max(hi, y);
+            }
+            if( before !== null && graphtype == 'line' ) { lo = Math.min(lo, before); hi = Math.max(hi, before); }
+        });
+
+        if( !isFinite(lo) || !isFinite(hi) ) return;
+        if( graphtype == 'bar' ) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+        if( lo === hi ) { const d = Math.abs(lo) * 0.05 || 1; lo -= d; hi += d; }
+
+        if( !fixMin ) scale.min = lo;
+        if( !fixMax ) scale.max = hi;
+    }
+
     // Shorten a timeline row label with an ellipsis so it fits in the label area
     fitLabel(v)
     {
@@ -1674,6 +1715,8 @@ export class HistoryCardState {
                             scaleInstance.width = this.pconfig.labelAreaWidth;
                         },
                         afterDataLimits: (me) => {
+                            // Fit the Y axis to the data in the visible time range only (the loaded data covers whole days)
+                            if( this.pconfig.autoFitY !== false && ( graphtype == 'line' || graphtype == 'bar' ) && !config?.stacked ) this.fitYToVisible(me, graphtype);
                             const epsilon = 0.0001;
                             if( config?.ymin == null && this.pconfig.axisAddMarginMin && graphtype == 'line' ) me.min -= epsilon;
                             if( config?.ymax == null && this.pconfig.axisAddMarginMax && graphtype == 'line' ) me.max += epsilon;
@@ -2201,6 +2244,8 @@ export class HistoryCardState {
             panstate.overlay.remove();
             panstate.overlay = null;
 
+            this.releaseYAxis(panstate.g);
+
             if( panstate.st1 < panstate.st0 ) [panstate.st1, panstate.st0] = [panstate.st0, panstate.st1];
 
             // Ignore clicks and tiny selections
@@ -2258,6 +2303,23 @@ export class HistoryCardState {
         this.state.autoScroll = moment() <= moment(this.endTime);
     }
 
+    // Give the Y axis back to the automatic scaling, unless the user locked it
+    releaseYAxis(g)
+    {
+        const t = g.chart.options.scales.yAxes[0].ticks;
+        if( t.forceMin === undefined && !g.yaxisLock ) {
+            t.min = undefined;
+            g.chart.options.bottomClipMargin = 4;
+        } else
+            g.chart.options.bottomClipMargin = 1;
+        if( t.forceMax === undefined && !g.yaxisLock ) {
+            t.max = undefined;
+            g.chart.options.topClipMargin = 4;
+        } else
+            g.chart.options.topClipMargin = 1;
+        g.chart.update();
+    }
+
     pointerCancel(event)
     {
         if( this.state.drag ) {
@@ -2281,6 +2343,8 @@ export class HistoryCardState {
 
             panstate.overlay.remove();
             panstate.overlay = null;
+
+            this.releaseYAxis(panstate.g);
 
         }
 
@@ -3629,6 +3693,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.rangeStatsEnabled =      config.rangeStats?.enabled !== false;
         this.instance.pconfig.compareEnabled =         config.compare?.enabled !== false;
         this.instance.pconfig.animations =             config.animations !== false;
+        this.instance.pconfig.autoFitY =               config.autoFitY !== false;
         this.instance.pconfig.showUnavailable =        config.showUnavailable ?? false;
         this.instance.pconfig.showCurrentValues =      config.showCurrentValues ?? true;
         this.instance.pconfig.axisAddMarginMin =     ( config.axisAddMarginMin !== undefined ) ? config.axisAddMarginMin : false;
