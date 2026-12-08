@@ -7,6 +7,7 @@ import "../deps/FileSaver.js"
 
 import { vertline_plugin } from "./history-chart-vline.js";
 import { minmax_plugin } from "./history-chart-minmax.js";
+import { ICONS, svgString, CARD_STYLE, chipsHtml, createMinMax } from "./history-ui.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
@@ -15,7 +16,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.55';
+const Version = '1.0.56';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1483,6 +1484,7 @@ export class HistoryCardState {
                     entity_id: d.entity_id,
                     unit: d.unit,
                     hidden: d.hidden,
+                    gradientFill: d.gradientFill,
                     data: { }
                 });
                 scaleUnit = scaleUnit ?? d.unit;
@@ -1541,8 +1543,8 @@ export class HistoryCardState {
                         },
                         gridLines: {
                             color: this.pconfig.graphGridColor,
-                            display: !( this.pconfig.panelStyle && ( graphtype == 'line' || graphtype == 'bar' ) ),
-                            drawBorder: !this.pconfig.panelStyle
+                            display: !( this.pconfig.modernStyle && ( graphtype == 'line' || graphtype == 'bar' ) ),
+                            drawBorder: !this.pconfig.modernStyle
                         },
                         stacked: config?.stacked
                     }],
@@ -1565,8 +1567,8 @@ export class HistoryCardState {
                         },
                         gridLines: {
                             color: ( graphtype == 'line' || graphtype == 'bar' || datasets.length > 1 ) ? this.pconfig.graphGridColor : 'rgba(0,0,0,0)',
-                            drawBorder: !this.pconfig.panelStyle,
-                            ...( this.pconfig.panelStyle ? { zeroLineColor: this.pconfig.graphGridColor } : {} )
+                            drawBorder: !this.pconfig.modernStyle,
+                            ...( this.pconfig.modernStyle ? { zeroLineColor: this.pconfig.graphGridColor } : {} )
                         },
                         scaleLabel: {
                             display: scaleUnit !== undefined && scaleUnit !== '' && this.pconfig.labelsVisible,
@@ -2395,7 +2397,9 @@ export class HistoryCardState {
 
         const h = this.calcGraphHeight(type, entities.length, entityOptions?.height);
 
-        let html = '';
+        let html = this.graphHtml(this.g_id, type, h, ( type == 'bar' && !this.ui.hideInterval ) ? (this.parseIntervalConfig(entityOptions?.interval) ?? 1) : null, true);
+        if( html === null ) {
+        html = '';
         html += `<div style='height:${h}px'>`;
         html += `<canvas id="graph${this.g_id}" height="${h}px" style='touch-action:pan-y'></canvas>`;
         html += `<button id='bc-${this.g_id}' style="position:absolute;right:20px;margin-top:${-h+5}px;color:var(--primary-text-color);background-color:${this.pconfig.closeButtonColor};border:0px solid black;">×</button>`;
@@ -2404,8 +2408,10 @@ export class HistoryCardState {
         if( type == 'line' || type == 'bar' )
             html += this.createScaleLockIconHtml(this.g_id, h);
         html += `</div>`;
+        }
 
         let e = document.createElement('div');
+        if( this.pconfig.modernStyle ) e.style.marginTop = '12px';
         e.innerHTML = html;
 
         let gl = this._this.querySelector('#graphlist');
@@ -2443,6 +2449,7 @@ export class HistoryCardState {
                 "domain": this.getDomainForEntity(d.entity),
                 "device_class": this.getDeviceClass(d.entity),
                 "hidden": d.hidden,
+                "gradientFill": type == 'line' && defaultColors.some(c => c.fill === d.fill),
                 "entity_id" : d.entity
             });
         }
@@ -2456,6 +2463,13 @@ export class HistoryCardState {
         const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": chart , "entities": entities, "interval": interval };
 
         this.graphs.push(g);
+
+        const chipMin = this._this.querySelector(`#hmn-${gid}`);
+        const chipMax = this._this.querySelector(`#hmx-${gid}`);
+        if( chipMin && chipMax && ( type == 'line' || type == 'bar' ) ) {
+            const key = `${this.id}:${entities.map(e => e.entity).join(',')}`;
+            chart.minMax = createMinMax(this, chipMin, chipMax, key, () => chart.draw());
+        }
 
         canvas.addEventListener('pointerdown', this.pointerDown.bind(this));
         canvas.addEventListener('pointermove', this.pointerMove.bind(this));
@@ -2473,6 +2487,8 @@ export class HistoryCardState {
 
     addUIHtml(timeline, selector, bgcol, optionStyle, inputStyle, invertZoom, i)
     {
+        if( this.pconfig.modernStyle ) return this.addUIHtmlModern(timeline, selector, bgcol, inputStyle, invertZoom, i);
+
         let html = '';
 
         if( (timeline || selector) && (this.ui.stickyTools & (1<<i)) ) {
@@ -2562,6 +2578,95 @@ export class HistoryCardState {
         return html;
     }
 
+    addUIHtmlModern(timeline, selector, bgcol, inputStyle, invertZoom, i)
+    {
+        if( !timeline && !selector ) return `<div id='rf_${i}' style="display:none"></div>`;
+
+        const sticky = this.ui.stickyTools & (1<<i);
+        const groupStyle = this.ui.customButtonColor ? `style="background:${bgcol}"` : '';
+
+        let html = '';
+
+        if( sticky ) {
+            const threshold = i ? 'bottom:0px' : 'top:var(--header-height)';
+            html += `<div style="position:sticky;${threshold};padding-top:${this.ui.hideHeader ? 8 : 15}px;padding-bottom:10px;margin-top:-${this.ui.hideHeader ? 0 : 15}px;z-index:2;background-color:var(--card-background-color, var(--ha-card-background));">`;
+        }
+
+        html += `<div class="hec-bar" style="${i ? 'margin-top:4px' : 'margin-top:4px;margin-bottom:4px'}">`;
+
+        if( timeline ) html += `
+            <div id="dl_${i}" class="hec-group" ${groupStyle}>
+                <button id="b1_${i}" class="hec-icon" aria-label="Previous">${svgString(ICONS.left)}</button>
+                <button id="bx_${i}" class="hec-date">-</button>
+                <button id="b2_${i}" class="hec-icon" aria-label="Next">${svgString(ICONS.right)}</button>
+            </div>`;
+
+        if( selector ) {
+            const eh = `<a id="eh_${i}" href="#"></a>`;
+            const input = isMobile ?
+                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" placeholder="Type to search for an entity to add"/>
+                 <div id="es_${i}" style="display:none;position:absolute;top:100%;text-align:left;min-width:260px;max-height:150px;overflow:auto;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.2);z-index:3;color:var(--primary-text-color);background-color:var(--card-background-color)"></div>` :
+                `<input id="b7_${i}" class="hec-input" ${inputStyle} autoComplete="on" list="b6_${this.cid}" placeholder="Type to search for an entity to add"/>`;
+            html += `
+            <div id="sl_${i}" class="hec-selector" ${groupStyle}>
+                ${input}
+                <button id="b8_${i}" class="hec-icon" aria-label="Add">${svgString(ICONS.plus)}</button>
+                <button id="bo_${i}" class="hec-icon" aria-label="Menu">${svgString(ICONS.menu)}</button>
+                <div id="eo_${i}" class="hec-menu" style="display:none">
+                    <a id="ef_${i}" href="#"></a>
+                    ${this.statistics.enabled ? eh : ''}
+                    <a id="eg_${i}" href="#"></a>
+                    <a id="ei_${i}" href="#"></a>
+                </div>
+            </div>`;
+        }
+
+        if( timeline ) html += `
+            <div id="dr_${i}" class="hec-group" ${groupStyle}>
+                <button id="bz_${i}" class="hec-icon" aria-label="Zoom">${svgString(ICONS.zoom)}</button>
+                <button id="b${invertZoom ? 5 : 4}_${i}" class="hec-icon" aria-label="Zoom out">${svgString(ICONS.minus)}</button>
+                <select id="by_${i}" class="hec-select">
+                    ${[0,1,2,3,4,5,6,7,8,9,10,11,12,24,48,72,96,120,144,168,336,504,720,2184,4368,8760].map(v => `<option value="${v}" ${[0,3,4,5,7,8,9,10,11,96,120,144].includes(v) ? 'hidden' : ''}></option>`).join('')}
+                </select>
+                <button id="b${invertZoom ? 4 : 5}_${i}" class="hec-icon" aria-label="Zoom in">${svgString(ICONS.plus)}</button>
+            </div>`;
+
+        html += `</div>`;
+        html += `<div id='rf_${i}' style="display:none"></div>`;
+
+        if( sticky ) html += `</div>`;
+
+        return html;
+    }
+
+    graphHtml(gid, type, h, intervalSel, closable)
+    {
+        if( !this.pconfig.modernStyle ) return null;
+
+        let html = '';
+        const numeric = ( type == 'line' || type == 'bar' );
+        if( numeric && this.pconfig.minMaxEnabled ) html += chipsHtml(gid);
+        html += `<div style="height:${h}px;position:relative">`;
+        html += `<canvas id="graph${gid}" height="${h}px" style="touch-action:pan-y"></canvas>`;
+        if( numeric ) html += `<button id='ca-${gid}' style="position:absolute;left:10px;top:0px;background:none;opacity:1.0;border:0px solid black;padding:4px;cursor:pointer"><svg style='display:none' width="16" height="16" viewBox="0 0 24 24"><path fill="var(--secondary-text-color)" d="${ICONS.lock}" /></svg></button>`;
+        let right = 4;
+        if( closable ) {
+            html += `<button id='bc-${gid}' class="hec-close" style="position:absolute;right:${right}px;top:0px" aria-label="Remove">${svgString(ICONS.close, 18)}</button>`;
+            right += 32;
+        }
+        if( intervalSel !== null ) {
+            html += `<select id='bd-${gid}' class="hec-interval" style="position:absolute;right:${right}px;top:0px;width:${this.ui.wideInterval ? 100 : 84}px">
+                    <option value="0" ${(intervalSel == 0) ? 'selected' : ''}>${i18n('ui.interval._10m')}</option>
+                    <option value="1" ${(intervalSel == 1) ? 'selected' : ''}>${i18n('ui.interval.hourly')}</option>
+                    <option value="2" ${(intervalSel == 2) ? 'selected' : ''}>${i18n('ui.interval.daily')}</option>
+                    <option value="3" ${(intervalSel == 3) ? 'selected' : ''}>${i18n('ui.interval.monthly')}</option>
+                    <option value="4" ${(intervalSel == 4) ? 'selected' : ''}>${i18n('ui.interval.rawline')}</option>
+                </select>`;
+        }
+        html += `</div>`;
+        return html;
+    }
+
     insertUIHtmlText(i)
     {
         let ef = this._this.querySelector(`#ef_${i}`); if( ef ) ef.innerHTML = i18n('ui.menu.export_csv');
@@ -2634,6 +2739,8 @@ export class HistoryCardState {
 
     resizeSelector()
     {
+        if( this.pconfig.modernStyle ) return;
+
         const button_size = 120;
         const min_selector_size = 220;
         const max_selector_size = 500;
@@ -2776,6 +2883,11 @@ export class HistoryCardState {
         if( !dropdown ) return;
 
         this._this.querySelector(`#bo_${idx}`).style.transform = show ? 'scale(1,-1)' : 'scale(1,1)';
+
+        if( this.pconfig.modernStyle ) {
+            dropdown.style.display = show ? 'block' : 'none';
+            return;
+        }
 
         if( show ) {
             dropdown.style.display = 'block';
@@ -3306,6 +3418,8 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.roundingPrecision =      config.rounding || 2;
         this.instance.pconfig.defaultLineMode =        config.lineMode;
         this.instance.pconfig.defaultLineWidth =       config.lineWidth ?? 2.0;
+        this.instance.pconfig.modernStyle =            config.uiLayout?.style !== 'classic';
+        this.instance.pconfig.minMaxEnabled =          config.minMax?.enabled !== false;
         this.instance.pconfig.showUnavailable =        config.showUnavailable ?? false;
         this.instance.pconfig.showCurrentValues =      config.showCurrentValues ?? true;
         this.instance.pconfig.axisAddMarginMin =     ( config.axisAddMarginMin !== undefined ) ? config.axisAddMarginMin : false;
@@ -3360,6 +3474,7 @@ class HistoryExplorerCard extends HTMLElement
         const inputStyle = config.uiColors?.selector ? `style="color:var(--primary-text-color);background-color:${config.uiColors.selector};border:1px solid black;"` : '';
 
         this.instance.ui.optionStyle = optionStyle;
+        this.instance.ui.customButtonColor = !!config.uiColors?.buttons;
         this.instance.ui.hideHeader = header === 'hide';
         this.instance.ui.hideInterval = config.uiLayout?.interval === 'hide';
 
@@ -3367,6 +3482,7 @@ class HistoryExplorerCard extends HTMLElement
 
         // Header
         let html = `
+            ${this.instance.pconfig.modernStyle ? `<style>${CARD_STYLE}</style>` : ''}
             <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}">
             ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, optionStyle, inputStyle, invertZoom, 0)}
             <div id='graphlist' class='card-content' style='margin-top:${(this.instance.ui.stickyTools & 1) ? '0px' : '8px'};'>
@@ -3378,6 +3494,8 @@ class HistoryExplorerCard extends HTMLElement
             if( g.id > 0 && spacing ) html += '<br>';
             if( g.graph.title !== undefined ) html += `<div style='text-align:center;'>${g.graph.title}</div>`;
             const h = this.instance.calcGraphHeight(g.graph.type, g.graph.entities.length, g.graph.options?.height);
+            const modern = this.instance.graphHtml(g.id, g.graph.type, h, ( g.graph.type == 'bar' && !this.instance.ui.hideInterval ) ? (this.instance.parseIntervalConfig(g.graph.options?.interval) ?? 1) : null, false);
+            if( modern !== null ) { html += modern; spacing = !( g.graph.options?.showTimeLabels === false ); continue; }
             html += `<div style='height:${h}px'>`;
             html += `<canvas id="graph${g.id}" height="${h}px" style='touch-action:pan-y'></canvas>`;
             if( g.graph.type == 'bar' && !this.instance.ui.hideInterval ) 

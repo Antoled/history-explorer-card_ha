@@ -3,6 +3,15 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.56] - 2026-12-08
+### Added
+- Dashboard card: **Max** and **Min** chips above every line and bar graph, the same as in the more info panel. They show the extreme values in the visible range (and the entity name when a graph has several lines). Click a chip to draw the reference line and label. The choice is saved per card and graph. Set `minMax: enabled: false` in the card config to hide them.
+
+### Changed
+- Dashboard card redesign to match the more info panel: pill toolbar with Material icons, rounded entity search field, styled options menu, round close button on added graphs, gradient fill under lines with default colours, no vertical grid lines on line and bar graphs.
+- Set `uiLayout: style: classic` to keep the old look.
+- The Min/Max state of the more info panel is now saved under a new key, so it starts off once after the update.
+
 ## [v1.0.55] - 2026-12-08
 ### Added
 - More info panel: **Max** and **Min** chips show the highest and lowest value in the visible range, with the time it happened. Click a chip to draw a dashed reference line, a marker and a value label on the graph. The choice is saved in the browser. Set `infoPanel: minMax: enabled: false` to hide the chips.

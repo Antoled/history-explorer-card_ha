@@ -1,6 +1,7 @@
 
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, parseColor } from "./history-default-colors";
 import { infoPanelEnabled, isMobile, HistoryCardState } from "./history-explorer-card";
+import { ICONS, SHARED_STYLE, createMinMax } from "./history-ui.js";
 
 // --------------------------------------------------------------------------------------
 // Clone of lit html(), don't want to pull in the entire framework
@@ -23,18 +24,18 @@ const html = litHtml(1);
 // Icons and styles for the more-info panel
 // --------------------------------------------------------------------------------------
 
-const ICON_LEFT  = 'M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z';
-const ICON_RIGHT = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
-const ICON_ZOOM  = 'M15.5,14L20.5,19L19,20.5L14,15.5V14.71L13.73,14.43C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.43,13.73L14.71,14H15.5M9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14M12,10H10V12H9V10H7V9H9V7H10V9H12V10Z';
-const ICON_MINUS = 'M19,13H5V11H19V13Z';
-const ICON_PLUS  = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
-const ICON_UP    = 'M7,15L12,10L17,15H7Z';
-const ICON_DOWN  = 'M7,10L12,15L17,10H7Z';
-const ICON_LOCK  = 'M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z';
+const ICON_LEFT  = ICONS.left;
+const ICON_RIGHT = ICONS.right;
+const ICON_ZOOM  = ICONS.zoom;
+const ICON_MINUS = ICONS.minus;
+const ICON_PLUS  = ICONS.plus;
+const ICON_UP    = ICONS.up;
+const ICON_DOWN  = ICONS.down;
+const ICON_LOCK  = ICONS.lock;
 
 const svgIcon = (d) => html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="${d}"></path></svg>`;
 
-const PANEL_STYLE = `
+const PANEL_STYLE = SHARED_STYLE + `
     .hec-panel {
         margin-bottom: 16px;
         padding-inline: var(--ha-space-6, 0px);
@@ -49,108 +50,18 @@ const PANEL_STYLE = `
         flex-wrap: wrap;
         margin-bottom: 12px;
     }
-    .hec-group {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        padding: 2px;
-        border-radius: 999px;
-        background: var(--secondary-background-color, rgba(127,127,127,0.12));
-    }
-    .hec-group button, .hec-group select, .hec-chip, .hec-interval, .hec-lock {
-        font: inherit;
-        color: inherit;
-        border: none;
-        background: transparent;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-    }
-    .hec-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        border-radius: 50%;
-        transition: background-color 120ms ease;
-    }
-    .hec-date {
-        height: 32px;
-        padding: 0 10px;
-        border-radius: 16px;
-        font-size: 14px;
-        font-weight: 500;
-        white-space: nowrap;
-    }
-    .hec-select {
-        height: 32px;
-        padding: 0 6px;
-        border-radius: 16px;
-        font-size: 14px;
-        font-weight: 500;
-        max-width: 96px;
-        outline: none;
-    }
-    .hec-select option {
-        color: var(--primary-text-color);
-        background-color: var(--card-background-color, var(--ha-card-background, #fff));
-    }
-    .hec-icon:hover, .hec-date:hover, .hec-select:hover {
-        background-color: rgba(127,127,127,0.16);
-    }
-    .hec-group button:focus-visible, .hec-group select:focus-visible, .hec-chip:focus-visible {
-        outline: 2px solid var(--primary-color);
-        outline-offset: 1px;
-    }
-    .hec-chips {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 8px;
-    }
-    .hec-chip {
-        --hec-chip-color: var(--primary-color);
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        height: 32px;
-        padding: 0 12px 0 6px;
-        border-radius: 8px;
-        border: 1px solid var(--divider-color, rgba(127,127,127,0.3));
-        font-size: 13px;
-        transition: background-color 120ms ease, border-color 120ms ease;
-    }
-    .hec-chip.hec-max { --hec-chip-color: #f4511e; }
-    .hec-chip.hec-min { --hec-chip-color: #1e88e5; }
-    .hec-chip-icon { display: inline-flex; color: var(--hec-chip-color); }
-    .hec-chip-label { font-weight: 500; }
-    .hec-chip-value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-    .hec-chip:hover { background-color: rgba(127,127,127,0.10); }
-    .hec-chip[aria-pressed="true"] {
-        border-color: transparent;
-        background-color: color-mix(in srgb, var(--hec-chip-color) 16%, transparent);
-    }
-    .hec-chip[aria-pressed="true"] .hec-chip-value { color: var(--primary-text-color); }
     .hec-graphlist { position: relative; margin-left: -4px; margin-right: -4px; }
     .hec-graph { position: relative; }
-    .hec-interval {
-        position: absolute;
-        right: 4px;
-        top: -4px;
-        z-index: 1;
-        height: 26px;
-        padding: 0 6px;
-        border-radius: 13px;
-        font-size: 12px;
-        background: var(--secondary-background-color, rgba(127,127,127,0.12));
-    }
+    .hec-graph .hec-interval { position: absolute; right: 4px; top: -4px; z-index: 1; }
     .hec-lock {
         position: absolute;
         left: 0;
         top: -4px;
         padding: 4px;
+        border: none;
+        background: transparent;
         border-radius: 50%;
+        cursor: pointer;
     }
 `;
 
@@ -172,22 +83,6 @@ function ensurePanelStyles(root)
         root.appendChild(style);
     }
 }
-
-function readMinMaxState()
-{
-    try {
-        const d = JSON.parse(window.localStorage.getItem('history-explorer-panel-minmax'));
-        return { min: !!d?.min, max: !!d?.max };
-    } catch( e ) {
-        return { min: false, max: false };
-    }
-}
-
-function writeMinMaxState(s)
-{
-    try { window.localStorage.setItem('history-explorer-panel-minmax', JSON.stringify(s)); } catch( e ) {}
-}
-
 
 // --------------------------------------------------------------------------------------
 // HA history more info panel override
@@ -379,7 +274,7 @@ function hecHookInfoPanel()
             instance.pconfig.graphGridColor  = parseColor(config.uiColors?.gridlines ?? (instance.ui.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"));
             instance.pconfig.cursorLineColor = parseColor(config.uiColors?.cursorline ?? instance.pconfig.graphGridColor);
 
-            instance.pconfig.panelStyle = true;
+            instance.pconfig.modernStyle = true;
 
             this._setupMinMax(instance);
 
@@ -406,64 +301,9 @@ function hecHookInfoPanel()
         const chipMin = root.querySelector('#hec-min');
         const chipMax = root.querySelector('#hec-max');
 
-        if( !chipMin || !chipMax ) {
-            instance.pconfig.minMax = undefined;
-            return;
-        }
-
-        const moment = window.HXLocal_moment;
-        const state = readMinMaxState();
-        const lang = instance._hass?.locale?.language ?? instance._hass?.language;
-        const digits = instance.pconfig.roundingPrecision;
-
-        const formatValue = (v, unit) => {
-            let s;
-            try { s = v.toLocaleString(lang, { maximumFractionDigits: digits }); } catch( e ) { s = String(Math.round(v * 10 ** digits) / 10 ** digits); }
-            return unit ? `${s} ${unit}` : s;
-        };
-
-        const formatTime = (t) => {
-            const m = moment(t);
-            if( !m.isValid() ) return '';
-            const days = moment(instance.endTime).diff(moment(instance.startTime), 'hours') > 24;
-            return m.format(days ? 'D MMM HH:mm' : 'HH:mm');
-        };
-
-        const sync = () => {
-            chipMin.setAttribute('aria-pressed', String(state.min));
-            chipMax.setAttribute('aria-pressed', String(state.max));
-            instance.pconfig.minMax.showMin = state.min;
-            instance.pconfig.minMax.showMax = state.max;
-        };
-
-        let last = '';
-
-        instance.pconfig.minMax = {
-            showMin: state.min,
-            showMax: state.max,
-            format: formatValue,
-            onUpdate: (e) => {
-                const txt = (p) => p ? `${formatValue(p.value, p.unit)} · ${formatTime(p.time)}` : '–';
-                const tMin = txt(e.min), tMax = txt(e.max);
-                const key = tMin + '|' + tMax;
-                if( key === last ) return;
-                last = key;
-                chipMin.querySelector('.hec-chip-value').textContent = tMin;
-                chipMax.querySelector('.hec-chip-value').textContent = tMax;
-            }
-        };
-
-        const toggle = (which) => {
-            state[which] = !state[which];
-            writeMinMaxState(state);
-            sync();
-            for( let g of instance.graphs ) g.chart?.draw();
-        };
-
-        chipMin.addEventListener('click', () => toggle('min'));
-        chipMax.addEventListener('click', () => toggle('max'));
-
-        sync();
+        instance.pconfig.minMax = ( chipMin && chipMax ) ?
+            createMinMax(instance, chipMin, chipMax, 'more-info-panel', () => { for( let g of instance.graphs ) g.chart?.draw(); }) :
+            undefined;
     };
 
     function getDomainForEntity(entity)

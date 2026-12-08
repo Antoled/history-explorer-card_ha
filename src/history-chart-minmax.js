@@ -5,7 +5,7 @@
 // Finds the lowest and highest value currently visible on line and bar graphs, reports
 // them through pconfig.minMax.onUpdate() and, when enabled, draws a dashed reference
 // line, a marker and a value label for each of them. Also paints a soft vertical
-// gradient under line graphs when pconfig.panelStyle is set.
+// gradient under line graphs when pconfig.modernStyle is set.
 // --------------------------------------------------------------------------------------
 
 export const MIN_COLOR = '#1e88e5';
@@ -30,10 +30,11 @@ function findExtremes(chart)
 {
     const { chartArea: { left, right } } = chart;
 
-    let min = null, max = null;
+    let min = null, max = null, count = 0;
 
     chart.data.datasets.forEach((dataset, di) => {
         if( !chart.isDatasetVisible(di) ) return;
+        count++;
         const meta = chart.getDatasetMeta(di);
         const data = dataset.data;
         if( !Array.isArray(data) ) return;
@@ -45,12 +46,12 @@ function findExtremes(chart)
             if( !isFinite(v) ) continue;
             const x = el._view.x;
             if( x < left - 0.5 || x > right + 0.5 ) continue;
-            if( !min || v < min.value ) min = { value: v, time: d.x, x: x, y: el._view.y, unit: dataset.unit };
-            if( !max || v > max.value ) max = { value: v, time: d.x, x: x, y: el._view.y, unit: dataset.unit };
+            if( !min || v < min.value ) min = { value: v, time: d.x, x: x, y: el._view.y, unit: dataset.unit, name: dataset.name };
+            if( !max || v > max.value ) max = { value: v, time: d.x, x: x, y: el._view.y, unit: dataset.unit, name: dataset.name };
         }
     });
 
-    return { min, max };
+    return { min, max, multi: count > 1 };
 }
 
 function roundRect(ctx, x, y, w, h, r)
@@ -120,13 +121,14 @@ export const minmax_plugin = {
 
     beforeDatasetsDraw: (chart) => {
         const pconfig = chart.callerInstance?.pconfig;
-        if( !pconfig?.panelStyle || chart.config.type !== 'line' ) return;
+        if( !pconfig?.modernStyle || chart.config.type !== 'line' ) return;
         const { ctx, chartArea: { top, bottom } } = chart;
         if( !(bottom > top) ) return;
         chart.data.datasets.forEach((dataset, di) => {
             const meta = chart.getDatasetMeta(di);
             const view = meta?.dataset?._view;
             if( !view ) return;
+            if( !dataset.gradientFill ) return;
             const c0 = hexToRgba(dataset.borderColor, 0.28);
             const c1 = hexToRgba(dataset.borderColor, 0.0);
             if( !c0 ) return;
@@ -139,7 +141,7 @@ export const minmax_plugin = {
 
     afterDatasetsDraw: (chart) => {
         const pconfig = chart.callerInstance?.pconfig;
-        const mm = pconfig?.minMax;
+        const mm = chart.minMax ?? pconfig?.minMax;
         if( !mm ) return;
         if( chart.config.type !== 'line' && chart.config.type !== 'bar' ) return;
 
