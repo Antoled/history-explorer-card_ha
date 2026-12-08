@@ -23,6 +23,17 @@ graphs:
       ystepSize: 5                # Y axis step (default: automatic)
       showSamples: false          # draw a dot on every sample
       showTimeLabels: true        # show the time labels under the graph
+      thresholds:                 # dashed lines, time above them in the statistics
+        - value: 25
+          label: Hot
+          color: '#e53935'
+          fit: false              # true: keep the line inside the Y axis
+      bands:                      # coloured value ranges
+        - from: 20
+          to: 23
+          color: '#43a047'
+          label: Comfort
+          opacity: 0.1
     entities:
       - entity: sensor.living_room_temperature
         name: Living room         # label (default: friendly name)
@@ -110,6 +121,24 @@ compare:
   default: day                    # start with a comparison: day, week, month or year (omit for none)
 animations: true                  # reveal animation and marker fade-in
 autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
+heatmap:
+  enabled: true                   # heat map button on line and bar graphs
+quickRanges: true                 # Today / Yesterday / This week / This month in the range selector
+touch:
+  pinchZoom: true                 # pinch with two fingers to zoom
+  tapValues: true                 # tap to pin a cursor with the values
+cost:                             # energy cost in the statistics (omit for none)
+  currency: €
+  energy: 0.25                    # per kWh: number, price entity or { 'HH:MM': price }
+  gas: 1.10                       # per m³
+  water: 0.002                    # per L
+events:                           # markers for automations, scripts, scenes (or simply: events: true)
+  entities:
+    - automation.*
+    - script.*
+    - scene.*
+  color: '#8e24aa'                # default: by domain
+  timelines: false                # also draw them on timelines
 
 # ---------------------------------------------------------------------------------------
 # Time range and refresh
@@ -232,6 +261,16 @@ infoPanel:
     enabled: true                 # Compare chip
   animations: true
   autoFitY: true                  # fit the Y axis to the visible time range
+  heatmap:
+    enabled: true
+  quickRanges: true
+  touch:
+    pinchZoom: true
+    tapValues: true
+  cost:
+    currency: €
+    energy: 0.25
+  events: true
   uiLayout:
     toolbar: show                 # hide to remove the toolbar
     invertZoom: false

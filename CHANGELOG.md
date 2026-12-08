@@ -3,6 +3,16 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.60] - 2026-12-08
+### Added
+- **Timeline statistics**: the Σ Statistics chip is now also on timelines. On/off entities show time on (with percentage), activations, average and longest activation; other entities show the three longest states.
+- **Energy cost** in the statistics, with `cost:` (fixed price, price entity or prices by time of day; energy, gas and water), also for the compared period.
+- **Threshold lines and coloured bands** with `thresholds:` and `bands:` in the graph options or `entityOptions`. The statistics show the time spent above each threshold.
+- **Heat map**: grid button on line and bar graphs, hour × day map of the last 7–31 days from the long term statistics, with value on hover and a legend. Hide with `heatmap: enabled: false`.
+- **Events**: `events:` shows automations, scripts and scenes from the logbook as markers at the top of the graphs, with name and time on hover.
+- **Quick ranges** in the time range selector: Today, Yesterday, This week, This month (`quickRanges: false` to hide).
+- **Touch**: pinch to zoom and tap to pin a cursor with the values of all graphs (`touch: pinchZoom / tapValues`).
+
 ## [v1.0.59] - 2026-12-08
 ### Fixed
 - The Y axis now fits the data in the visible time range. Before, it was computed on all the loaded data (whole days), so when zooming into a few hours the scale stayed as wide as the biggest peak of the day.

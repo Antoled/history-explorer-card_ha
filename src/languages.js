@@ -63,7 +63,24 @@ const lang_en =
             "vs_year" : "1 year ago",
             "export_png" : "Export as image (PNG)",
             "zoom_area" : "Zoom to area: drag across the graph",
-            "zoom_back" : "Back to previous zoom"
+            "zoom_back" : "Back to previous zoom",
+            "cost" : "Cost",
+            "above" : "Above",
+            "on_time" : "Time on",
+            "activations" : "Activations",
+            "avg_duration" : "Avg duration",
+            "longest" : "Longest",
+            "u_day" : "d",
+            "today" : "Today",
+            "yesterday" : "Yesterday",
+            "this_week" : "This week",
+            "this_month" : "This month",
+            "quick" : "Quick ranges",
+            "heatmap" : "Heat map",
+            "graph" : "Graph",
+            "heatmap_mean" : "hourly mean",
+            "heatmap_sum" : "per hour",
+            "no_data" : "No data"
         }
     }
 }
@@ -133,7 +150,24 @@ const lang_it =
             "vs_year" : "1 anno fa",
             "export_png" : "Esporta come immagine (PNG)",
             "zoom_area" : "Zoom su un'area: trascina sul grafico",
-            "zoom_back" : "Torna allo zoom precedente"
+            "zoom_back" : "Torna allo zoom precedente",
+            "cost" : "Costo",
+            "above" : "Sopra",
+            "on_time" : "Tempo acceso",
+            "activations" : "Attivazioni",
+            "avg_duration" : "Durata media",
+            "longest" : "Più lunga",
+            "u_day" : "g",
+            "today" : "Oggi",
+            "yesterday" : "Ieri",
+            "this_week" : "Questa settimana",
+            "this_month" : "Questo mese",
+            "quick" : "Periodi rapidi",
+            "heatmap" : "Mappa di calore",
+            "graph" : "Grafico",
+            "heatmap_mean" : "media oraria",
+            "heatmap_sum" : "per ora",
+            "no_data" : "Nessun dato"
         }
     }
 }

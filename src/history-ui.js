@@ -23,6 +23,7 @@ export const ICONS = {
     compare: 'M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z',
     check: 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z',
     download: 'M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z',
+    heat:  'M10,4V8H14V4H10M16,4V8H20V4H16M16,10V14H20V10H16M16,16V20H20V16H16M14,20V16H10V20H14M8,20V16H4V20H8M8,14V10H4V14H8M8,8V4H4V8H8M10,14H14V10H10V14M4,2H20A2,2 0 0,1 22,4V20A2,2 0 0,1 20,22H4C2.92,22 2,21.1 2,20V4A2,2 0 0,1 4,2Z',
     back:  'M20,13.5C20,17.09 17.09,20 13.5,20H6V18H13.5C16,18 18,16 18,13.5C18,11 16,9 13.5,9H7.83L10.91,12.09L9.5,13.5L4,8L9.5,2.5L10.92,3.91L7.83,7H13.5C17.09,7 20,9.91 20,13.5Z',
 };
 
@@ -126,6 +127,7 @@ export const SHARED_STYLE = `
     .hec-chip.hec-min { --hec-chip-color: #1e88e5; }
     .hec-chip.hec-stats { --hec-chip-color: #8e24aa; }
     .hec-chip.hec-compare { --hec-chip-color: #00897b; }
+    .hec-chip.hec-heat { --hec-chip-color: #e65100; padding: 0 6px; }
     .hec-chip-wrap { position: relative; display: inline-flex; }
     .hec-chips .hec-interval { margin-left: auto; height: 32px; align-self: center; }
     .hec-chip-icon { display: inline-flex; color: var(--hec-chip-color); }
@@ -170,6 +172,10 @@ export const SHARED_STYLE = `
         font-size: 12px;
         color: var(--secondary-text-color);
     }
+    .hec-stat-row.hec-tl .hec-stat { padding: 4px 10px; border-radius: 10px; }
+    .hec-stat-row.hec-tl .hec-stat-v { font-size: 13px; }
+    .hec-stat-row.hec-tl .hec-stat-name { flex-basis: 100%; }
+    @media (min-width: 600px) { .hec-stat-row.hec-tl .hec-stat-name { flex-basis: 110px; } }
     .hec-stat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .hec-stat {
         display: flex;
@@ -345,6 +351,8 @@ export function chipsHtml(id, opts = {})
         <button id="hst-${id}" class="hec-chip hec-stats" aria-pressed="false"><span class="hec-chip-icon">${svgString(ICONS.sigma, 18)}</span><span class="hec-chip-label">${i18n('ui.tools.stats')}</span></button>`;
     if( compare ) html += `
         <span class="hec-chip-wrap"><button id="hcp-${id}" class="hec-chip hec-compare" aria-pressed="false" aria-haspopup="menu"><span class="hec-chip-icon">${svgString(ICONS.compare, 18)}</span><span class="hec-chip-label">${i18n('ui.tools.compare')}</span><span class="hec-chip-value" style="display:none"></span></button></span>`;
+    if( opts.heat ) html += `
+        <button id="hhm-${id}" class="hec-chip hec-heat" aria-pressed="false" aria-label="${i18n('ui.tools.heatmap')}" title="${i18n('ui.tools.heatmap')}"><span class="hec-chip-icon">${svgString(ICONS.heat, 18)}</span></button>`;
     if( opts.extra ) html += opts.extra;
     html += `</div>`;
     if( stats ) html += `<div id="hss-${id}" class="hec-stats-strip" hidden></div>`;
@@ -409,8 +417,14 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
             const data = chart.data.datasets.map(d => d.data);
             const same = statsCache.result && statsCache.t0 === t0 && statsCache.t1 === t1 &&
                          statsCache.data.length === data.length && statsCache.data.every((d, i) => d === data[i]);
-            if( !same ) statsCache = { data, t0, t1, result: computeStats(chart, t0, t1) };
-            const html = renderStats(statsCache.result, chart.config.type);
+            if( !same ) {
+                const opts = {
+                    priceFor: instance.pricing ? (ds) => instance.pricing.priceFor(ds, ds.entity_id ? instance.getDeviceClass(ds.entity_id) : undefined) : null,
+                    thresholds: ( chart.hecThresholds ?? [] ).filter(t => t.stats !== false && isFinite(Number(t.value))).map(t => Number(t.value))
+                };
+                statsCache = { data, t0, t1, result: computeStats(chart, t0, t1, opts) };
+            }
+            const html = renderStats(statsCache.result, chart.config.type, chart);
             if( html !== lastStats ) {
                 lastStats = html;
                 strip.innerHTML = html;
@@ -432,17 +446,45 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
     const tile = (k, v, c = '') => `<div class="hec-stat"><span class="hec-stat-k">${k}</span><span class="hec-stat-v">${v}</span>${c ? `<span class="hec-stat-c">${c}</span>` : ''}</div>`;
     const signed = (v, unit) => (v > 0 ? '+' : '') + formatValue(v, unit);
 
-    const renderStats = (rows, type) => {
+    const money = (v) => {
+        const cur = instance.pricing?.currency ?? '€';
+        return `${num(v, 2)} ${cur}`;
+    };
+    const dur = (ms) => {
+        const m = Math.round(ms / 60000);
+        if( m < 60 ) return `${m} min`;
+        const h = Math.floor(m / 60), mm = m % 60;
+        if( h < 24 ) return mm ? `${h} h ${mm} min` : `${h} h`;
+        const d = Math.floor(h / 24), hh = h % 24;
+        return hh ? `${d} ${i18n('ui.tools.u_day')} ${hh} h` : `${d} ${i18n('ui.tools.u_day')}`;
+    };
+    const costTile = (s, c) => ( s.cost !== undefined ) ? tile(i18n('ui.tools.cost'), money(s.cost), c?.cost !== undefined ? `${cmpLabel()} ${money(c.cost)}${pct(s.cost, c.cost)}` : '') : '';
+
+    const renderStats = (rows, type, chart) => {
         if( !rows?.length ) return `<div class="hec-stat-row">${tile(i18n('ui.tools.stats'), '–')}</div>`;
         const multi = rows.length > 1;
         const cl = cmpLabel();
+        const stateName = (st, idx) => {
+            try { return chart.options.elements.textFunction(st, chart.data.datasets, idx) || st; } catch( e ) { return st; }
+        };
         return rows.map(r => {
             const s = r.stats, c = r.compare;
-            let h = `<div class="hec-stat-row">`;
-            if( multi ) h += `<span class="hec-stat-name"><span class="hec-stat-dot" style="background:${r.color}"></span>${r.name ?? ''}</span>`;
-            if( type === 'bar' ) {
+            let h = `<div class="hec-stat-row${type === 'timeline' ? ' hec-tl' : ''}">`;
+            if( multi ) h += `<span class="hec-stat-name">${type === 'timeline' ? '' : `<span class="hec-stat-dot" style="background:${r.color}"></span>`}${r.name ?? ''}</span>`;
+            if( type === 'timeline' ) {
+                if( s.kind === 'onoff' ) {
+                    h += tile(i18n('ui.tools.on_time'), dur(s.onMs), `${num(s.pct * 100, 0)}%`);
+                    h += tile(i18n('ui.tools.activations'), String(s.count));
+                    if( s.onMs > 0 ) {
+                        h += tile(i18n('ui.tools.avg_duration'), dur(s.avgMs));
+                        h += tile(i18n('ui.tools.longest'), dur(s.maxMs));
+                    }
+                } else
+                    for( const t of s.top ) h += tile(stateName(t.state, r.index), dur(t.ms), `${num(t.pct * 100, 0)}%`);
+            } else if( type === 'bar' ) {
                 h += tile(i18n('ui.tools.total'), formatValue(s.total, r.unit), c ? `${cl} ${formatValue(c.total, r.unit)}${pct(s.total, c.total)}` : '');
                 h += tile(i18n('ui.tools.per_interval'), formatValue(s.perBar, r.unit), c ? `${cl} ${formatValue(c.perBar, r.unit)}` : '');
+                h += costTile(s, c);
             } else {
                 h += tile(i18n('ui.tools.mean'), formatValue(s.mean, r.unit), c ? `${cl} ${formatValue(c.mean, r.unit)}` : '');
                 h += tile(i18n('ui.tools.delta'), signed(s.delta, r.unit), c ? `${cl} ${signed(c.delta, r.unit)}` : '');
@@ -454,6 +496,9 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
                 }
                 if( s.consumption !== undefined )
                     h += tile(i18n('ui.tools.consumption'), formatValue(s.consumption, r.unit), c?.consumption !== undefined ? `${cl} ${formatValue(c.consumption, r.unit)}${pct(s.consumption, c.consumption)}` : '');
+                h += costTile(s, c);
+                for( const a of s.above ?? [] )
+                    h += tile(`${i18n('ui.tools.above')} ${formatValue(a.value, r.unit)}`, dur(a.ms));
             }
             return h + `</div>`;
         }).join('');
@@ -477,11 +522,12 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
         redraw();
     };
 
-    chipMin?.addEventListener('click', () => toggle('min'));
-    chipMax?.addEventListener('click', () => toggle('max'));
-    chipStats?.addEventListener('click', () => toggle('stats'));
+    // onclick, so wiring the same chips again (more-info entity change) replaces the handlers
+    if( chipMin ) chipMin.onclick = () => toggle('min');
+    if( chipMax ) chipMax.onclick = () => toggle('max');
+    if( chipStats ) chipStats.onclick = () => toggle('stats');
 
-    if( chipCompare ) attachCompareMenu(instance, chipCompare);
+    if( chipCompare && !chipCompare.hecCompareWired ) { chipCompare.hecCompareWired = true; attachCompareMenu(instance, chipCompare); }
 
     sync();
 

@@ -4,6 +4,9 @@ import { infoPanelEnabled, isMobile, HistoryCardState } from "./history-explorer
 import { ICONS, SHARED_STYLE, createMinMax } from "./history-ui.js";
 import { initCompare } from "./history-compare.js";
 import { exportImage } from "./history-export-image.js";
+import { buildPricing } from "./history-stats.js";
+import { parseEventsConfig } from "./history-events.js";
+import { toggleHeatmap } from "./history-heatmap.js";
 import { setLanguage, i18n } from "./languages.js";
 
 // --------------------------------------------------------------------------------------
@@ -273,6 +276,11 @@ function hecHookInfoPanel()
             instance.pconfig.modernStyle = true;
             instance.pconfig.animations = config.animations !== false;
             instance.pconfig.autoFitY = config.autoFitY !== false;
+            instance.pconfig.quickRanges = config.quickRanges !== false;
+            instance.pconfig.pinchZoom = config.touch?.pinchZoom !== false;
+            instance.pconfig.touchValues = config.touch?.tapValues !== false;
+            instance.pricing = buildPricing(config.cost, instance._hass);
+            instance.events = parseEventsConfig(config.events);
 
             initCompare(instance);
 
@@ -302,12 +310,13 @@ function hecHookInfoPanel()
         const chipMax = root.querySelector('#hec-max');
         const chipStats = root.querySelector('#hec-stats');
         const chipCompare = root.querySelector('#hec-compare');
+        const chipHeat = root.querySelector('#hec-heat');
         const strip = root.querySelector('#hec-strip');
 
-        // Wire the chips only once, Lit keeps the same elements between renders
-        const chip = chipMin ?? chipStats ?? chipCompare;
-        if( chip?.hecWired ) return;
-        if( chip ) chip.hecWired = true;
+        if( chipHeat && !chipHeat.hecWired ) {
+            chipHeat.hecWired = true;
+            chipHeat.addEventListener('click', () => { if( instance.graphs[0] ) toggleHeatmap(instance, instance.graphs[0], chipHeat); });
+        }
 
         instance.pconfig.minMax = ( chipMin || chipStats || chipCompare ) ?
             createMinMax(instance, chipMin, chipMax, 'more-info-panel', () => { for( let g of instance.graphs ) g.chart?.draw(); }, { chipStats, strip, chipCompare }) :
@@ -378,6 +387,8 @@ function hecHookInfoPanel()
             // If the entity changed without reopening the popup, then create a new graph with new settings
             if( this._recreate ) {
                 this._recreate = false;
+                const g0 = this.hec_instance.graphs?.[0];
+                if( g0?.heat?.on ) toggleHeatmap(this.hec_instance, g0, this.shadowRoot.querySelector('#hec-heat'));
                 this._setupMinMax(this.hec_instance);
                 this._setEntityOptions(this.hec_instance);
                 this.hec_instance.updateHistoryWithClearCache();
@@ -431,7 +442,8 @@ function hecHookInfoPanel()
         const interval = hec_panel?.config?.uiLayout?.interval != 'hide';
         const numeric = ( type == 'line' || type == 'bar' );
         const minmax = hec_panel?.config?.minMax?.enabled !== false && numeric;
-        const stats = hec_panel?.config?.rangeStats?.enabled !== false && numeric;
+        const stats = hec_panel?.config?.rangeStats?.enabled !== false && ( numeric || type == 'timeline' );
+        const heat = hec_panel?.config?.heatmap?.enabled !== false && numeric;
         const compare = hec_panel?.config?.compare?.enabled !== false && numeric;
 
         if( !this.hec_instance ) setLanguage(this.hass.language ? this.hass.language : 'en-GB');
@@ -508,6 +520,11 @@ function hecHookInfoPanel()
                     <span class="hec-chip-icon">${svgIcon(ICONS.compare)}</span><span class="hec-chip-label">${i18n('ui.tools.compare')}</span><span class="hec-chip-value" style="display:none"></span>
                 </button></span>` : '';
 
+        const chipHeat = heat ? html`
+                <button id="hec-heat" class="hec-chip hec-heat" aria-pressed="false" aria-label="${i18n('ui.tools.heatmap')}" title="${i18n('ui.tools.heatmap')}">
+                    <span class="hec-chip-icon">${svgIcon(ICONS.heat)}</span>
+                </button>` : '';
+
         const intervalSel = html`
                         <select id="bd-0" class="hec-interval" style="display:${(type == 'bar' && interval) ? 'block' : 'none'}">
                             <option value="0">${i18n('ui.interval._10m')}</option>
@@ -517,10 +534,10 @@ function hecHookInfoPanel()
                             <option value="4">${i18n('ui.interval.rawline')}</option>
                         </select>`;
 
-        const hasChips = minmax || stats || compare;
+        const hasChips = minmax || stats || compare || heat;
 
         const chips = hasChips ? html`
-            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${intervalSel}</div>
+            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${chipHeat}${intervalSel}</div>
             ${stats ? html`<div id="hec-strip" class="hec-stats-strip" hidden></div>` : ''}` : '';
 
         return html`

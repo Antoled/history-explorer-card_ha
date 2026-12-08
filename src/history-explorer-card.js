@@ -10,6 +10,10 @@ import { minmax_plugin, reveal_plugin, startReveal } from "./history-chart-minma
 import { ICONS, svgString, CARD_STYLE, chipsHtml, createMinMax } from "./history-ui.js";
 import { initCompare, updateCompare } from "./history-compare.js";
 import { exportImage } from "./history-export-image.js";
+import { overlay_plugin } from "./history-chart-overlay.js";
+import { parseEventsConfig, updateEvents } from "./history-events.js";
+import { toggleHeatmap, updateHeatmap } from "./history-heatmap.js";
+import { buildPricing } from "./history-stats.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, modernStateColors, modernStateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
@@ -18,7 +22,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.59';
+const Version = '1.0.60';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -463,7 +467,56 @@ export class HistoryCardState {
 
     timeRangeSelected(event)
     {
-        this.setTimeRange(event.target.value, true);
+        const v = String(event.target.value);
+        if( v.startsWith('p_') ) { this.applyPreset(v); return; }
+        this.state.preset = null;
+        this.setTimeRange(v, true);
+    }
+
+    // Quick ranges: today, yesterday, this week, this month
+    applyPreset(p)
+    {
+        if( this.state.loading ) { this.syncRangeSelector(); return; }
+
+        let t0 = moment().startOf('day'), unit = 'day', hours = 24;
+        if( p === 'p_yesterday' ) t0.subtract(1, 'day');
+        else if( p === 'p_week' ) {
+            const fw = this._hass?.locale?.first_weekday;
+            const lang = this._hass?.locale?.language ?? this._hass?.language ?? 'en';
+            const first = ( fw === 'sunday' ) ? 0 : ( fw === 'saturday' ) ? 6 : ( fw === 'monday' ) ? 1 : ( /^en(-US)?$/i.test(lang) ? 0 : 1 );
+            t0.subtract((t0.day() - first + 7) % 7, 'day');
+            unit = 'week'; hours = 168;
+        } else if( p === 'p_month' ) {
+            t0 = moment().startOf('month');
+            unit = 'month'; hours = t0.daysInMonth() * 24;
+        }
+        const t1 = moment(t0).add(1, unit);
+
+        this.pushZoomState();
+        this.setTimeRange(Math.min(hours, 720), false);
+        this.activeRange.timeRangeHours = hours;
+        this.startTime = t0.format('YYYY-MM-DDTHH:mm:ss');
+        this.endTime = t1.format('YYYY-MM-DDTHH:mm:ss');
+        this.state.preset = { value: p, start: this.startTime, end: this.endTime };
+
+        for( let g of this.graphs ) {
+            g.chart.options.scales.xAxes[0].time.unit = this.activeRange.tickStepUnit;
+            g.chart.options.scales.xAxes[0].time.stepSize = this.activeRange.tickStepSize;
+            g.chart.options.scales.xAxes[0].time.min = this.startTime;
+            g.chart.options.scales.xAxes[0].time.max = this.endTime;
+            g.chart.update();
+        }
+        this.syncRangeSelector();
+        this.updateHistory();
+        this.state.autoScroll = false;
+    }
+
+    syncRangeSelector()
+    {
+        const h = this.activeRange.timeRangeHours;
+        const opts = [1,2,3,4,5,6,7,8,9,10,11,12,24,48,72,96,120,144,168,336,504,720,2184,4368,8760];
+        const v = this.state.preset ? this.state.preset.value : ( h ? opts.reduce((a, b) => Math.abs(b - h) < Math.abs(a - h) ? b : a) : 0 );
+        for( let i of this.ui.rangeSelector ) if( i ) i.value = String(v);
     }
 
     exportFile()
@@ -1532,6 +1585,8 @@ export class HistoryCardState {
         }
 
         if( this.compare?.mode ) updateCompare(this);
+        if( this.events ) updateEvents(this);
+        for( const g of this.graphs ) if( g.heat?.on ) updateHeatmap(this, g);
     }
 
 
@@ -1593,6 +1648,7 @@ export class HistoryCardState {
         });
 
         if( !isFinite(lo) || !isFinite(hi) ) return;
+        for( const t of chart.hecThresholds ?? [] ) if( t.fit === true ) { lo = Math.min(lo, Number(t.value)); hi = Math.max(hi, Number(t.value)); }
         if( graphtype == 'bar' ) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
         if( lo === hi ) { const d = Math.abs(lo) * 0.05 || 1; lo -= d; hi += d; }
 
@@ -1841,11 +1897,16 @@ export class HistoryCardState {
                 }
             },
 
-            plugins: [vertline_plugin, minmax_plugin, reveal_plugin]
+            plugins: [overlay_plugin, vertline_plugin, minmax_plugin, reveal_plugin]
 
         });
 
         chart.callerInstance = this;
+
+        // Threshold lines and colored bands (line and bar graphs)
+        const asList = (v) => ( v === undefined || v === null ) ? [] : Array.isArray(v) ? v : [v];
+        chart.hecThresholds = asList(config?.thresholds).map(t => ( typeof t === 'object' ) ? t : { value: t }).filter(t => isFinite(Number(t.value)));
+        chart.hecBands = asList(config?.bands).filter(b => b && typeof b === 'object');
 
         return chart;
     }
@@ -1864,6 +1925,12 @@ export class HistoryCardState {
 
         for( let i of this.ui.dateSelector )
             if( i ) i.innerHTML = moment(this.startTime).format(this.i18n.styleDateSelector);
+
+        // Leaving a quick range (pan, zoom, next / previous) shows the plain range again
+        if( this.state.preset && ( this.state.preset.start !== this.startTime || this.state.preset.end !== this.endTime ) ) {
+            this.state.preset = null;
+            this.syncRangeSelector();
+        }
 
         // Prime the cache on first call
         if( !this.cache.length ) this.initCache();
@@ -2007,6 +2074,8 @@ export class HistoryCardState {
 
     pointerDown(event)
     {
+        if( event.pointerType === 'touch' && this.state.pinch ) { this.touchDown(event); return; }
+
         panstate.g = null;
 
         for( let g of this.graphs ) {
@@ -2020,6 +2089,8 @@ export class HistoryCardState {
                 break;
             }
         }
+
+        if( event.pointerType === 'touch' && panstate.g && this.touchDown(event) ) return;
 
         if( panstate.g ) {
 
@@ -2079,6 +2150,8 @@ export class HistoryCardState {
 
     pointerMove(event)
     {
+        if( event.pointerType === 'touch' && this.touchMove(event) ) return;
+
         if( this.state.drag ) {
 
             if( Math.abs(event.clientX - panstate.lx) > 0 ) {
@@ -2212,12 +2285,14 @@ export class HistoryCardState {
 
     pointerUp(event)
     {
+        if( event.pointerType === 'touch' && this.touchUp(event) ) { if( !this.touchPts?.size ) panstate.g = null; return; }
+
         if( this.state.drag ) {
 
             this.state.drag = false;
             this.state.updateCanvas = null;
 
-            panstate.g.chart.options.tooltips.enabled = true;
+            panstate.g.chart.options.tooltips.enabled = ( this.state.pin == null );
 
             if( panstate.g.chart.options.scales.yAxes[0].ticks.forceMin === undefined && !panstate.g.yaxisLock ) {
                 panstate.g.chart.options.scales.yAxes[0].ticks.min = undefined;
@@ -2239,7 +2314,7 @@ export class HistoryCardState {
 
             this.state.selecting = false;
 
-            panstate.g.chart.options.tooltips.enabled = true;
+            panstate.g.chart.options.tooltips.enabled = ( this.state.pin == null );
 
             panstate.overlay.remove();
             panstate.overlay = null;
@@ -2258,40 +2333,7 @@ export class HistoryCardState {
 
             this.pushZoomState();
 
-            const tm = (moment(panstate.st1) + moment(panstate.st0)) / 2;
-
-            // Time delta in minutes
-            const dt = moment.duration(panstate.st1 - panstate.st0).asMinutes();
-
-            // Time delta in hours, ceiled
-            let d = ( dt >= 60.0 ) ? Math.ceil(dt / 60.0) : 0;
-            
-            if( d < 12 ) {
-
-                if( d < 1 )
-                    this.setTimeRangeMinutes(Math.ceil(dt), true, tm);
-                else
-                    this.setTimeRange(d, true, tm);
-
-            } else {
-
-                d = Math.ceil(d / 24.0);
-
-                if( d < 1 ) this.setTimeRange(12, true, tm); else       // 12 hours
-                if( d < 2 ) this.setTimeRange(24, true, tm); else       // 1 day
-                if( d < 3 ) this.setTimeRange(48, true, tm); else       // 2 days
-                if( d < 4 ) this.setTimeRange(72, true, tm); else       // 3 days
-                if( d < 5 ) this.setTimeRange(96, true, tm); else       // 4 days
-                if( d < 6 ) this.setTimeRange(120, true, tm); else      // 5 days
-                if( d < 7 ) this.setTimeRange(144, true, tm); else      // 6 days
-                if( d < 13 ) this.setTimeRange(168, true, tm); else     // 1 week
-                if( d < 20 ) this.setTimeRange(336, true, tm); else     // 2 weeks
-                if( d < 28 ) this.setTimeRange(504, true, tm); else     // 3 weeks
-                if( d < 45 ) this.setTimeRange(720, true, tm); else     // 1 month
-                if( d < 105 ) this.setTimeRange(2184, true, tm); else   // 3 months
-                              this.setTimeRange(4368, true, tm);        // 6 months
-
-            }
+            this.zoomToSpan(panstate.st0, panstate.st1);
 
             if( !panstate.ctrlSelect ) this.toggleZoom();
 
@@ -2301,6 +2343,167 @@ export class HistoryCardState {
 
         // Allow auto scroll on refresh if the user dragged at or past the current time
         this.state.autoScroll = moment() <= moment(this.endTime);
+    }
+
+    // Zoom to the time span [st0, st1], snapped to the nearest predefined range
+    zoomToSpan(st0, st1)
+    {
+        const tm = (moment(st1) + moment(st0)) / 2;
+
+        // Time delta in minutes
+        const dt = moment.duration(st1 - st0).asMinutes();
+
+        // Time delta in hours, ceiled
+        let d = ( dt >= 60.0 ) ? Math.ceil(dt / 60.0) : 0;
+        
+        if( d < 12 ) {
+
+            if( d < 1 )
+                this.setTimeRangeMinutes(Math.ceil(dt), true, tm);
+            else
+                this.setTimeRange(d, true, tm);
+
+        } else {
+
+            d = Math.ceil(d / 24.0);
+
+            if( d < 1 ) this.setTimeRange(12, true, tm); else       // 12 hours
+            if( d < 2 ) this.setTimeRange(24, true, tm); else       // 1 day
+            if( d < 3 ) this.setTimeRange(48, true, tm); else       // 2 days
+            if( d < 4 ) this.setTimeRange(72, true, tm); else       // 3 days
+            if( d < 5 ) this.setTimeRange(96, true, tm); else       // 4 days
+            if( d < 6 ) this.setTimeRange(120, true, tm); else      // 5 days
+            if( d < 7 ) this.setTimeRange(144, true, tm); else      // 6 days
+            if( d < 13 ) this.setTimeRange(168, true, tm); else     // 1 week
+            if( d < 20 ) this.setTimeRange(336, true, tm); else     // 2 weeks
+            if( d < 28 ) this.setTimeRange(504, true, tm); else     // 3 weeks
+            if( d < 45 ) this.setTimeRange(720, true, tm); else     // 1 month
+            if( d < 105 ) this.setTimeRange(2184, true, tm); else   // 3 months
+                          this.setTimeRange(4368, true, tm);        // 6 months
+
+        }
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Touch: pinch to zoom, tap to pin the values under the finger
+    // --------------------------------------------------------------------------------------
+
+    touchDown(event)
+    {
+        this.touchPts = this.touchPts ?? new Map();
+        this.touchPts.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        if( this.touchPts.size === 2 && this.pconfig.pinchZoom !== false && !this.state.loading && panstate.g ) {
+            // Cancel the pan started by the first finger
+            if( this.state.drag ) {
+                this.state.drag = false;
+                this.state.updateCanvas = null;
+                if( panstate.tc ) {
+                    this.startTime = panstate.tc;
+                    this.endTime = moment(panstate.tc).add(this.activeRange.timeRangeHours, 'hour').add(this.activeRange.timeRangeMinutes, 'minute').format('YYYY-MM-DDTHH:mm:ss');
+                }
+            }
+            for( const g of this.graphs ) this.releaseYAxis(g);
+            this.state.tap = null;
+            const [a, b] = [...this.touchPts.values()];
+            const g = panstate.g;
+            const r = g.canvas.getBoundingClientRect();
+            const area = g.chart.chartArea;
+            const s0 = moment(this.startTime).valueOf(), e0 = moment(this.endTime).valueOf();
+            const mid = (a.x + b.x) / 2 - r.left;
+            const f = (mid - area.left) / (area.right - area.left);
+            this.state.pinch = { g, s0, e0, d0: Math.max(20, Math.abs(a.x - b.x)), c0: s0 + (e0 - s0) * f, s: s0, e: e0 };
+            event.target?.setPointerCapture?.(event.pointerId);
+            return true;
+        }
+
+        if( this.touchPts.size === 1 )
+            this.state.tap = { id: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now() };
+        else
+            this.state.tap = null;
+
+        return this.touchPts.size > 1;
+    }
+
+    touchMove(event)
+    {
+        if( !this.touchPts?.has(event.pointerId) ) return false;
+        this.touchPts.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const p = this.state.pinch;
+        if( !p || this.touchPts.size < 2 ) return !!p;
+
+        const [a, b] = [...this.touchPts.values()];
+        const r = p.g.canvas.getBoundingClientRect();
+        const area = p.g.chart.chartArea;
+        const d = Math.max(20, Math.abs(a.x - b.x));
+        const span = Math.min(Math.max((p.e0 - p.s0) * p.d0 / d, 5 * 60000), 366 * 86400000);
+        const f = Math.min(Math.max(((a.x + b.x) / 2 - r.left - area.left) / (area.right - area.left), 0), 1);
+        p.s = p.c0 - span * f;
+        p.e = p.s + span;
+        for( const g of this.graphs ) {
+            g.chart.options.scales.xAxes[0].time.min = p.s;
+            g.chart.options.scales.xAxes[0].time.max = p.e;
+            g.chart.update(0);
+        }
+        return true;
+    }
+
+    touchUp(event)
+    {
+        if( !this.touchPts?.has(event.pointerId) ) return false;
+        this.touchPts.delete(event.pointerId);
+
+        const p = this.state.pinch;
+        if( p ) {
+            if( this.touchPts.size < 2 ) {
+                this.state.pinch = null;
+                this.state.pinchDone = true;
+                for( const g of this.graphs ) g.chart.options.tooltips.enabled = ( this.state.pin == null );
+                const changed = Math.abs((p.e - p.s) - (p.e0 - p.s0)) > (p.e0 - p.s0) * 0.05 || Math.abs(p.s - p.s0) > (p.e0 - p.s0) * 0.02;
+                if( changed ) {
+                    this.pushZoomState();
+                    this.zoomToSpan(p.s, p.e);
+                } else
+                    this.updateAxes();
+            }
+            if( !this.touchPts.size ) this.state.pinchDone = false;
+            return true;
+        }
+
+        if( this.state.pinchDone ) {
+            if( !this.touchPts.size ) this.state.pinchDone = false;
+            return true;
+        }
+
+        // Tap: pin the cursor and show the values of all graphs at that time
+        const t = this.state.tap;
+        this.state.tap = null;
+        if( t && t.id === event.pointerId && !this.state.zoomMode && this.pconfig.touchValues !== false &&
+            Math.hypot(event.clientX - t.x, event.clientY - t.y) < 10 && Date.now() - t.t < 400 ) {
+            const g = this.graphs.find(g => g.canvas === event.target);
+            if( g ) {
+                const r = g.canvas.getBoundingClientRect();
+                const area = g.chart.chartArea;
+                const x = event.clientX - r.left;
+                if( x >= area.left && x <= area.right ) {
+                    const s0 = moment(this.startTime).valueOf(), e0 = moment(this.endTime).valueOf();
+                    const tc = s0 + (e0 - s0) * (x - area.left) / (area.right - area.left);
+                    const pinX = ( this.state.pin != null ) ? area.left + (this.state.pin - s0) / (e0 - s0) * (area.right - area.left) : -1000;
+                    this.setPin(( Math.abs(pinX - x) < 14 ) ? null : tc);
+                }
+            }
+        }
+        return false;
+    }
+
+    setPin(t)
+    {
+        this.state.pin = t;
+        for( const g of this.graphs ) {
+            g.chart.options.tooltips.enabled = ( t == null );
+            if( t != null ) { g.chart.tooltip._active = []; g.chart.tooltip.update(true); }
+            g.chart.draw();
+        }
     }
 
     // Give the Y axis back to the automatic scaling, unless the user locked it
@@ -2322,12 +2525,18 @@ export class HistoryCardState {
 
     pointerCancel(event)
     {
+        if( event.pointerType === 'touch' ) {
+            this.touchPts?.delete(event.pointerId);
+            this.state.tap = null;
+            if( this.state.pinch && ( this.touchPts?.size ?? 0 ) < 2 ) { this.state.pinch = null; this.updateAxes(); }
+        }
+
         if( this.state.drag ) {
 
             this.state.drag = false;
             this.state.updateCanvas = null;
 
-            panstate.g.chart.options.tooltips.enabled = true;
+            panstate.g.chart.options.tooltips.enabled = ( this.state.pin == null );
             panstate.g.chart.options.scales.yAxes[0].ticks.min = undefined;
             panstate.g.chart.options.scales.yAxes[0].ticks.max = undefined;
             panstate.g.chart.options.topClipMargin = 4;
@@ -2339,7 +2548,7 @@ export class HistoryCardState {
 
             this.state.selecting = false;
 
-            panstate.g.chart.options.tooltips.enabled = true;
+            panstate.g.chart.options.tooltips.enabled = ( this.state.pin == null );
 
             panstate.overlay.remove();
             panstate.overlay = null;
@@ -2717,10 +2926,12 @@ export class HistoryCardState {
         const chipStats = this._this.querySelector(`#hst-${gid}`);
         const chipCompare = this._this.querySelector(`#hcp-${gid}`);
         const strip = this._this.querySelector(`#hss-${gid}`);
-        if( ( chipMin || chipStats || chipCompare ) && ( type == 'line' || type == 'bar' ) ) {
+        if( ( chipMin || chipStats || chipCompare ) && ( type == 'line' || type == 'bar' || type == 'timeline' ) ) {
             const key = `${this.id}:${entities.map(e => e.entity).join(',')}`;
             chart.minMax = createMinMax(this, chipMin, chipMax, key, () => chart.draw(), { chipStats, strip, chipCompare });
         }
+        const chipHeat = this._this.querySelector(`#hhm-${gid}`);
+        chipHeat?.addEventListener('click', () => toggleHeatmap(this, g, chipHeat));
 
         canvas.addEventListener('dblclick', (e) => { if( this.state.zoomStack.length ) { e.preventDefault(); this.zoomBack(); } });
 
@@ -2900,7 +3111,8 @@ export class HistoryCardState {
 
         let html = '';
         const numeric = ( type == 'line' || type == 'bar' );
-        const chips = numeric && ( this.pconfig.minMaxEnabled || this.pconfig.rangeStatsEnabled || this.pconfig.compareEnabled );
+        const tstats = ( type == 'timeline' ) && this.pconfig.rangeStatsEnabled;
+        const chips = ( numeric && ( this.pconfig.minMaxEnabled || this.pconfig.rangeStatsEnabled || this.pconfig.compareEnabled || this.pconfig.heatmapEnabled ) ) || tstats;
         const intervalHtml = ( intervalSel === null ) ? '' : `<select id='bd-${gid}' class="hec-interval" style="${chips ? '' : `position:absolute;right:${closable ? 36 : 4}px;top:0px;`}width:${this.ui.wideInterval ? 100 : 84}px">
                     <option value="0" ${(intervalSel == 0) ? 'selected' : ''}>${i18n('ui.interval._10m')}</option>
                     <option value="1" ${(intervalSel == 1) ? 'selected' : ''}>${i18n('ui.interval.hourly')}</option>
@@ -2909,7 +3121,8 @@ export class HistoryCardState {
                     <option value="4" ${(intervalSel == 4) ? 'selected' : ''}>${i18n('ui.interval.rawline')}</option>
                 </select>`;
         if( chips )
-            html += chipsHtml(gid, { minmax: this.pconfig.minMaxEnabled, stats: this.pconfig.rangeStatsEnabled, compare: this.pconfig.compareEnabled, extra: intervalHtml });
+            html += tstats ? chipsHtml(gid, { minmax: false, stats: true, compare: false }) :
+                    chipsHtml(gid, { minmax: this.pconfig.minMaxEnabled, stats: this.pconfig.rangeStatsEnabled, compare: this.pconfig.compareEnabled, heat: this.pconfig.heatmapEnabled, extra: intervalHtml });
         html += `<div style="height:${h}px;position:relative">`;
         html += `<canvas id="graph${gid}" height="${h}px" style="touch-action:pan-y"></canvas>`;
         if( numeric ) html += `<button id='ca-${gid}' style="position:absolute;left:10px;top:0px;background:none;opacity:1.0;border:0px solid black;padding:4px;cursor:pointer"><svg style='display:none' width="16" height="16" viewBox="0 0 24 24"><path fill="var(--secondary-text-color)" d="${ICONS.lock}" /></svg></button>`;
@@ -2958,6 +3171,17 @@ export class HistoryCardState {
             by.children[23].innerHTML = i18n('ui.ranges.n_months', 3);
             by.children[24].innerHTML = i18n('ui.ranges.n_months', 6);
             by.children[25].innerHTML = i18n('ui.ranges.year');
+            if( this.pconfig.quickRanges !== false && !by.querySelector('optgroup') ) {
+                const og = document.createElement('optgroup');
+                og.label = i18n('ui.tools.quick');
+                for( const k of ['today', 'yesterday', 'this_week', 'this_month'] ) {
+                    const o = document.createElement('option');
+                    o.value = { today: 'p_today', yesterday: 'p_yesterday', this_week: 'p_week', this_month: 'p_month' }[k];
+                    o.textContent = i18n(`ui.tools.${k}`);
+                    og.appendChild(o);
+                }
+                by.appendChild(og);
+            }
         }
     }
 
@@ -3694,6 +3918,12 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.compareEnabled =         config.compare?.enabled !== false;
         this.instance.pconfig.animations =             config.animations !== false;
         this.instance.pconfig.autoFitY =               config.autoFitY !== false;
+        this.instance.pconfig.heatmapEnabled =         config.heatmap?.enabled !== false;
+        this.instance.pconfig.quickRanges =            config.quickRanges !== false;
+        this.instance.pconfig.pinchZoom =              config.touch?.pinchZoom !== false;
+        this.instance.pconfig.touchValues =            config.touch?.tapValues !== false;
+        this.instance.pricing =                        buildPricing(config.cost, hass);
+        this.instance.events =                         parseEventsConfig(config.events);
         this.instance.pconfig.showUnavailable =        config.showUnavailable ?? false;
         this.instance.pconfig.showCurrentValues =      config.showCurrentValues ?? true;
         this.instance.pconfig.axisAddMarginMin =     ( config.axisAddMarginMin !== undefined ) ? config.axisAddMarginMin : false;

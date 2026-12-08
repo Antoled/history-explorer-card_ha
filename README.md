@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.60**: on/off statistics for timelines (time on, activations, average and longest), **energy cost**, **threshold lines and coloured bands** (with time above the threshold), an **hour × day heat map**, **automations, scripts and scenes as markers** on the graphs, **quick ranges** (Today, Yesterday, This week, This month), **pinch to zoom** and **tap to read the values** on phones.
 
 | Dashboard card (light) | Dashboard card (dark) |
 |:---:|:---:|
@@ -30,6 +31,10 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 | On/off timeline in the more info dialog | Phone |
 |:---:|:---:|
 | ![Timeline of a motion sensor](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-timeline-light.png) | ![Dashboard card on a phone](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-mobile-light.png) |
+
+| Threshold, energy cost and heat map (new in 1.0.60) |
+|:---:|
+| ![Power with a threshold line and cost, energy heat map](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/new-tools.png) |
 
 - [Quick start](#quick-start)
   - [1. Install](#1-install)
@@ -202,7 +207,73 @@ compare:
 animations: false    # no reveal animation when graphs load
 ```
 
+On timelines, **Σ Statistics** shows for each entity the time it was on (and the percentage of the range), the number of activations, the average and the longest activation. For entities with other states (climate modes, media players…) it shows the three states that lasted longest.
+
 On/off timelines use the new Material colours in the modern style. Your own `stateColors` still take priority, and `uiLayout: style: classic` keeps the original colours.
+
+### 6. Thresholds, energy cost, events, heat map and touch
+
+None of these change the graphs until you configure or switch them on.
+
+**Threshold lines and bands** – add them to the `options` of a graph (or to `entityOptions` for graphs added from the UI and for the more info dialog). A threshold is a dashed line with a small label at the right; with statistics on, the time spent above it is shown. A band colours a range of values, for example a comfort zone.
+
+```yaml
+graphs:
+  - type: line
+    options:
+      thresholds:
+        - value: 3000
+          label: 3 kW             # default: the value
+          color: '#e53935'
+          fit: false              # true: always keep the line inside the Y axis
+      bands:
+        - from: 20
+          to: 22
+          color: '#43a047'
+          label: Comfort
+    entities:
+      - entity: sensor.house_power
+```
+
+**Energy cost** – with a tariff, the statistics show the cost of the energy of power sensors, of energy meters and of energy bar graphs (also for the compared period). The tariff is a fixed price, an entity holding the current price, or prices by time of day:
+
+```yaml
+cost:
+  currency: €
+  energy: 0.25                    # price per kWh
+  # energy: sensor.electricity_price     # or an entity with the price
+  # energy:                              # or prices by time of day
+  #   '00:00': 0.18
+  #   '08:00': 0.29
+  #   '19:00': 0.24
+  gas: 1.10                       # price per m³ (device class gas)
+  water: 0.002                    # price per L (device class water)
+```
+
+**Events** – show when automations ran, scripts started and scenes were activated, as small triangles at the top of the graphs. Hover or tap a triangle to see the name and time. Data comes from the logbook, for ranges up to 31 days.
+
+```yaml
+events: true                      # automation.*, script.* and scene.*
+# events:
+#   entities:
+#     - automation.*_lights
+#     - script.good_night
+#   color: '#8e24aa'              # default: blue for automations, purple for scripts, orange for scenes
+#   timelines: false              # also draw them on timelines
+```
+
+**Heat map** – the grid button next to the chips of a line or bar graph switches the graph to an hour × day map of the last 7 to 31 days (depending on the visible range): hourly mean for measurements, hourly consumption for meters. Point at a cell to see its value. It uses the long term statistics, so the entity needs a `state_class`. Hide the button with `heatmap: enabled: false`.
+
+**Quick ranges** – the time range selector has *Today*, *Yesterday*, *This week* and *This month* at the end of the list. The week starts on the first day set in your Home Assistant profile.
+
+**Touch** – pinch a graph with two fingers to zoom in or out around the fingers. Tap a graph to pin a cursor that shows the value of every graph at that time; tap it again to remove it.
+
+```yaml
+quickRanges: false                # hide Today / Yesterday / This week / This month
+touch:
+  pinchZoom: false                # turn off pinch to zoom
+  tapValues: false                # turn off the pinned cursor on tap
+```
 
 ## All features
 
@@ -220,11 +291,18 @@ On/off timelines use the new Material colours in the modern style. Your own `sta
 - Previous / next day buttons, a time range selector from a few minutes to 1 year, zoom in / out buttons.
 - **Zoom to an area** by dragging across a graph, with a **back** button to return to the previous zoom.
 - Click the date to go back to now, double click to also reset the zoom.
+- **Quick ranges**: Today, Yesterday, This week, This month.
+- **Pinch to zoom** and **tap to read the values** on phones and tablets.
 
 **Analysis tools (this fork)**
 - **Max / Min** chips: highest and lowest value in the visible range, with the time, and markers on the graph.
 - **Σ Statistics**: mean, change, **energy** from power sensors, **consumption** from meters, totals of bar graphs.
 - **Compare** with the previous day, week, month, year or a chosen date, with the differences in the statistics.
+- **Timeline statistics**: time on, activations, average and longest activation.
+- **Energy cost** with a fixed tariff, a price entity or prices by time of day.
+- **Threshold lines and coloured bands**, with the time spent above each threshold.
+- **Heat map** of the hourly values over 7 to 31 days.
+- **Events**: automations, scripts and scenes as markers on the graphs.
 
 **Export**
 - **CSV** of the history or of the long term statistics.
@@ -242,7 +320,11 @@ On/off timelines use the new Material colours in the modern style. Your own `sta
 | Action | Mouse | Touch |
 |---|---|---|
 | Slide through time | Drag the graph left / right | Swipe the graph |
-| Zoom the time range | Ctrl + mouse wheel, or the – / + buttons | – / + buttons |
+| Zoom the time range | Ctrl + mouse wheel, or the – / + buttons | Pinch with two fingers, or the – / + buttons |
+| Today, yesterday, this week, this month | Time range selector, *Quick ranges* | Same |
+| Read the values at a time | Hover the graph (tooltip) | Tap the graph to pin a cursor, tap it again to remove it |
+| See an event (automation, script, scene) | Hover its triangle at the top of the graph | Tap the graph near it |
+| Heat map | Grid button next to the chips | Same |
 | Zoom to an area | Ctrl + drag, or 🔍 then drag | 🔍 then drag |
 | Back to the previous zoom | ↶ button or double click on the graph | ↶ button |
 | Zoom the Y axis (it otherwise fits the visible data automatically) | Shift + mouse wheel over the graph | – |
@@ -280,6 +362,17 @@ graphs:
       ystepSize: 5                # Y axis step (default: automatic)
       showSamples: false          # draw a dot on every sample
       showTimeLabels: true        # show the time labels under the graph
+      thresholds:                 # dashed lines, time above them in the statistics
+        - value: 25
+          label: Hot              # default: the value
+          color: '#e53935'
+          fit: false              # true: keep the line inside the Y axis
+      bands:                      # coloured value ranges
+        - from: 20
+          to: 23
+          color: '#43a047'
+          label: Comfort
+          opacity: 0.1
     entities:
       - entity: sensor.living_room_temperature
         name: Living room         # label (default: friendly name)
@@ -340,6 +433,10 @@ entityOptions:
     type: bar                     # force the graph type
     interval: daily
     netBars: false
+  sensor.house_power:             # thresholds and bands also work here (more info dialog too)
+    thresholds:
+      - value: 3000
+        label: 3 kW
   sensor.soil_moisture:           # single entity: turn numbers into states
     type: timeline
     process: '( state < 30 ) ? "dry" : ( state > 70 ) ? "wet" : "normal"'
@@ -367,6 +464,18 @@ compare:
   default: day                    # start with a comparison: day, week, month or year (omit for none)
 animations: true                  # reveal animation and marker fade-in
 autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
+heatmap:
+  enabled: true                   # heat map button on line and bar graphs
+quickRanges: true                 # Today / Yesterday / This week / This month in the range selector
+touch:
+  pinchZoom: true                 # pinch with two fingers to zoom
+  tapValues: true                 # tap to pin a cursor with the values
+cost:                             # energy cost in the statistics (omit for none)
+  currency: €
+  energy: 0.25                    # per kWh: number, price entity or { 'HH:MM': price }
+  gas: 1.10                       # per m³
+  water: 0.002                    # per L
+events: true                      # automations, scripts, scenes as markers (or a list of entities, see above)
 
 # ---------------------------------------------------------------------------------------
 # Time range and refresh
@@ -499,6 +608,16 @@ infoPanel:
     enabled: true                 # Compare chip
   animations: true
   autoFitY: true                  # fit the Y axis to the visible time range
+  heatmap:
+    enabled: true                 # heat map button
+  quickRanges: true
+  touch:
+    pinchZoom: true
+    tapValues: true
+  cost:
+    currency: €
+    energy: 0.25
+  events: true                    # automations, scripts, scenes as markers
   uiLayout:
     toolbar: show                 # hide to remove the toolbar
     invertZoom: false

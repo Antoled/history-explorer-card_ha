@@ -153,6 +153,7 @@ export const minmax_plugin = {
         const pconfig = chart.callerInstance?.pconfig;
         const mm = chart.minMax ?? pconfig?.minMax;
         if( !mm ) return;
+        if( chart.config.type === 'timeline' ) { if( mm.onDraw ) mm.onDraw(chart); return; }
         if( chart.config.type !== 'line' && chart.config.type !== 'bar' ) return;
 
         const e = findExtremes(chart);
