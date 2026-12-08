@@ -3,6 +3,11 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.55] - 2026-12-08
+### Fixed
+- More-info dialog integration (history panel replacement) crashed on Home Assistant 2025.5 and later with `Cannot read properties of undefined (reading 'states')`. The panel now reads the public `hass` and `entityId` properties instead of Lit's internal `__hass` / `__entityId` backing fields, which no longer exist.
+- Added Home Assistant's inline padding to the injected history panel, so the toolbar and chart are no longer clipped against the edges of the redesigned more-info dialog.
+
 ## [v1.0.54] - 2024-05-10
 ### Changed
 - Switch from concatenating files, to using normal JS imports and exports. Hopefully making the build process more reliable and repeatable

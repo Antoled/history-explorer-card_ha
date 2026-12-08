@@ -1,9 +1,9 @@
 {
   "name": "history-explorer-card",
-  "version": "1.0.54",
+  "version": "1.0.55",
   "description": "A card for Home Assistant Lovelace for exploring the history of your entities interactively and in real time.",
   "main": "src/index.js",
-  "repository": "https://github.com/SpangleLabs/history-explorer-card",
+  "repository": "https://github.com/Antoled/history-explorer-card_ha",
   "author": "JC <joshua@coales.co.uk>",
   "license": "MIT",
   "private": false,
