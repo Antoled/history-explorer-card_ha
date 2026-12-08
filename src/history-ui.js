@@ -177,7 +177,8 @@ export const CARD_STYLE = SHARED_STYLE + `
         overflow: auto;
         padding: 4px 0;
         border-radius: 12px;
-        box-shadow: var(--ha-card-box-shadow, 0 4px 16px rgba(0,0,0,0.2)), 0 4px 16px rgba(0,0,0,0.2);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.24);
+        border: 1px solid var(--divider-color, rgba(127,127,127,0.25));
         z-index: 3;
         color: var(--primary-text-color);
         background-color: var(--card-background-color, var(--ha-card-background, #fff));

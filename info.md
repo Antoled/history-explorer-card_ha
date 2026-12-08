@@ -1,15 +1,17 @@
 # History explorer card
 
-This is a custom history card for Home Assistant. This card offers a highly interactive and configurable way to view the history of your entities in HA. The card uses asynchronous stream caching and adaptive data decimation to hide the high latency of HA's history database accesses and tries to make it into a smooth interactive experience.
+An interactive history card for Home Assistant: slide through your entire history, zoom into the details and compare entities on aligned graphs. This fork works on current Home Assistant releases and adds **Max / Min** markers and a modern design, for both the dashboard card and the more info dialog.
 
-![history-panel-sample](https://user-images.githubusercontent.com/60828821/147441073-5fbdeb2e-281a-4312-84f1-1ce5c835fc3d.png)
+![Dashboard card](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-light.png)
 
-## Features
+![More info dialog](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-light.png)
 
-The card can contain one or multiple charts, every chart can display the history of one or multiple entities. Currently the card supports line charts for numerical entities and timeline charts for non-numerical ones. Easily slide along your entire history and zoom into your data to analyze all details. The order the charts are displayed in the history, as well as the colors used for charts and timeline states are all fully configurable. The card entities can be added and removed on the fly without changing the configuration.
+Add the card with:
 
-![history-explorer-demo](https://github.com/alexarch21/history-explorer-card/raw/main/images/screenshots/history-explorer-demo-480.gif)
+```yaml
+type: custom:history-explorer-card
+```
 
-![history-panel-otf-entities](https://github.com/alexarch21/history-explorer-card/raw/main/images/screenshots/history-panel-otf-entities.png)
+To use it in the more info dialog, open the **⌄** menu next to the entity search field and choose **Enable history info panel**.
 
-Check the repository README for more information about configurations and what you can do with the card !
+See the repository README for the full setup guide and configuration options.

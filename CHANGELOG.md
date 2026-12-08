@@ -3,6 +3,15 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.57] - 2026-12-08
+### Changed
+- README: screenshots of the new design, and a quick start guide for installing with HACS, setting up the dashboard card (including a full-page view) and enabling and configuring the more info dialog.
+- HACS info page updated with the new screenshots.
+
+### Fixed
+- Max / Min value labels no longer cover the graph line when the extreme is close to the top or bottom of the graph: they move beside the marker instead.
+- The options menu of the card now has a visible shadow and border.
+
 ## [v1.0.56] - 2026-12-08
 ### Added
 - Dashboard card: **Max** and **Min** chips above every line and bar graph, the same as in the more info panel. They show the extreme values in the visible range (and the entity name when a graph has several lines). Click a chip to draw the reference line and label. The choice is saved per card and graph. Set `minMax: enabled: false` in the card config to hide them.

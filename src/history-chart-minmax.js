@@ -98,11 +98,19 @@ function drawMarker(chart, p, color, text, above)
     ctx.font = '600 11px Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif';
     const tw = ctx.measureText(text).width;
     const w = tw + 12, h = 18;
-    let lx = p.x - w / 2;
-    lx = Math.max(left + 2, Math.min(right - w - 2, lx));
-    let ly = above ? p.y - h - 8 : p.y + 8;
-    if( ly < top + 1 ) ly = p.y + 8;
-    if( ly + h > bottom - 1 ) ly = p.y - h - 8;
+    // The curve lies entirely below the max line and above the min line, so the free
+    // space is above the max and below the min. Use it when there is room, otherwise
+    // put the label beside the marker, centered on the reference line.
+    let lx, ly;
+    const outY = above ? p.y - h - 8 : p.y + 8;
+    if( outY >= top + 1 && outY + h <= bottom - 1 ) {
+        lx = Math.max(left + 2, Math.min(right - w - 2, p.x - w / 2));
+        ly = outY;
+    } else {
+        lx = ( p.x + 10 + w <= right - 2 ) ? p.x + 10 : p.x - 10 - w;
+        lx = Math.max(left + 2, lx);
+        ly = Math.max(top + 1, Math.min(bottom - h - 1, p.y - h / 2));
+    }
 
     roundRect(ctx, lx, ly, w, h, h / 2);
     ctx.fillStyle = color;

@@ -1,14 +1,31 @@
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)  
-[![bymecoffee](https://user-images.githubusercontent.com/60828821/212549591-950f90de-6884-4bc2-bb66-d2cd1d6f00b6.png)](https://www.buymeacoffee.com/alexarch)
-
-
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories)
+[![release](https://img.shields.io/github/v/release/Antoled/history-explorer-card_ha?style=for-the-badge)](https://github.com/Antoled/history-explorer-card_ha/releases)
 
 # History explorer card
 
 This is a custom history card for Home Assistant. This card offers a highly interactive and configurable way to view the history of your entities in HA. The card uses asynchronous stream caching and adaptive data decimation to hide the high latency of HA's history database accesses and tries to make it into a smooth interactive experience.
 
-![history-panel-sample](https://user-images.githubusercontent.com/60828821/147441073-5fbdeb2e-281a-4312-84f1-1ce5c835fc3d.png)
+This repository is a maintained fork of [alexarch21/history-explorer-card](https://github.com/alexarch21/history-explorer-card) (via [SpangleLabs](https://github.com/SpangleLabs/history-explorer-card)), updated for current Home Assistant releases. Tested on Home Assistant 2026.12.
 
+### What's new in this fork
+
+- **Works again on Home Assistant 2025.5 and later**, including the replacement of the history graph in the more info dialog.
+- **Max / Min chips** on line and bar graphs. They show the highest and lowest value in the visible range and when it happened. Click a chip to mark it on the graph with a dashed line and a label.
+- **Modern design** for both the dashboard card and the more info dialog: rounded toolbar with Material icons, theme colours in light and dark mode, gradient fill under lines.
+
+| Dashboard card (light) | Dashboard card (dark) |
+|:---:|:---:|
+| ![Dashboard card, light theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-light.png) | ![Dashboard card, dark theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-dark.png) |
+
+| More info dialog (light) | More info dialog (dark) | Phone |
+|:---:|:---:|:---:|
+| ![More info dialog, light theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-light.png) | ![More info dialog, dark theme](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/more-info-dark.png) | ![Dashboard card on a phone](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/card-mobile-light.png) |
+
+- [Quick start](#quick-start)
+  - [1. Install](#1-install)
+  - [2. Set up the dashboard card](#2-set-up-the-dashboard-card)
+  - [3. Set up the more info dialog](#3-set-up-the-more-info-dialog)
+  - [4. Max / Min chips and style options](#4-max--min-chips-and-style-options)
 - [Usage](#usage)
   - [Overriding the HA more info history](#overriding-the-ha-more-info-history)
 - [Install and configuration](#install-and-configuration)
@@ -48,6 +65,99 @@ This is a custom history card for Home Assistant. This card offers a highly inte
   - [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)
   - [Running as a panel in the sidebar](#running-as-a-panel-in-the-sidebar)
 
+## Quick start
+
+### 1. Install
+
+**With HACS (recommended)**
+
+1. In Home Assistant, open **HACS**, then **⋮ → Custom repositories**.
+2. Enter `https://github.com/Antoled/history-explorer-card_ha`, choose the type **Dashboard** and click **Add**.
+3. Search for **History Explorer Card**, open it and click **Download**. HACS adds the dashboard resource for you.
+4. Reload the browser with Ctrl+F5. In the companion app, use **Settings → Companion app → Debugging → Reset frontend cache**.
+
+If you had the original card installed, remove it from HACS first and check that no old `history-explorer-card` entry is left in **Settings → Dashboards → ⋮ → Resources**.
+
+**Manual install:** see [Manual install](#manual-install) below.
+
+### 2. Set up the dashboard card
+
+**From the UI:** open a dashboard, click the pencil (edit) icon, then **+ Add card**. Scroll to the bottom, choose **Manual** and paste:
+
+```yaml
+type: custom:history-explorer-card
+```
+
+Save. Then type an entity name in the search field at the bottom of the card and click **+** to add its graph. Added entities are remembered in the browser.
+
+**As a full-page history view:** a graph is easier to read when it uses the whole width. Create a new dashboard (**Settings → Dashboards → + Add dashboard → New dashboard from scratch**), open it, click the pencil, then **⋮ → Raw configuration editor**, and replace everything with:
+
+```yaml
+views:
+  - title: History
+    path: history
+    type: panel
+    cards:
+      - type: custom:history-explorer-card
+        cardName: history-main
+        defaultTimeRange: 24h
+        graphs:
+          - type: line
+            entities:
+              - entity: sensor.living_room_temperature
+          - type: timeline
+            entities:
+              - entity: light.living_room
+```
+
+Replace the entities with your own, or remove the `graphs` block and add entities from the search field instead. `type: panel` makes the card fill the whole view. Do not put `type: custom:history-explorer-card` next to `views:` at the top level: it must be inside a view, under `cards`.
+
+To show the card as a sidebar entry without a dashboard around it, see [Running as a panel in the sidebar](#running-as-a-panel-in-the-sidebar).
+
+### 3. Set up the more info dialog
+
+The card can replace the history graph in the more info dialog that opens when you click any entity in Home Assistant.
+
+1. Open a dashboard that contains the card.
+2. Click the **⌄** button at the right of the entity search field and choose **Enable history info panel**. Confirm.
+
+   ![Options menu with Enable history info panel](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/enable-info-panel.png)
+
+3. Reload the page. Click any sensor: its more info dialog now shows the interactive graph with the toolbar and the Max / Min chips.
+
+The setting is stored in the browser, so repeat step 2 on every browser and phone where you want it. To switch it off, use the same menu entry (**Disable history info panel**).
+
+The dialog uses its own settings, taken from the `infoPanel` block of the card you enabled it from. The card must be opened once on that browser for changes to apply. Example:
+
+```yaml
+type: custom:history-explorer-card
+infoPanel:
+  defaultTimeRange: 48        # hours shown when the dialog opens
+  lineGraphHeight: 250
+  uiLayout:
+    toolbar: show             # 'hide' removes the toolbar
+  minMax:
+    enabled: true             # false hides the Max / Min chips
+  exclude:                    # keep the standard HA graph for these
+    sensor.wifi_signal: true  # an entity id
+    binary_sensor: true       # a whole domain
+    battery: true             # a device class
+```
+
+### 4. Max / Min chips and style options
+
+On line and bar graphs, the **▲ Max** and **▼ Min** chips show the highest and lowest value in the visible time range and when it happened. When a graph has several lines, the chip also names the entity. Click a chip to draw a dashed reference line, a marker and a value label on the graph. The choice is saved per graph in the browser.
+
+Card options:
+
+```yaml
+type: custom:history-explorer-card
+minMax:
+  enabled: false     # hide the Max / Min chips on this card
+uiLayout:
+  style: classic     # use the original look instead of the new design
+```
+
 ## Usage
 
 The history explorer card can be configured interactively through the UI or manually through YAML. The card can contain one or multiple charts, every chart can display the history of one or multiple entities. Currently the card supports line charts for numerical entities and timeline charts for non-numerical ones. The order the charts are displayed in the history, as well as the colors used for charts and timeline states are all fully configurable.
@@ -66,30 +176,13 @@ Like in the native HA history panel, you can hover over the chart line or state 
 
 ### Overriding the HA more info history
 
-The card is capable of replacing the history graph in the HA more info popup that appears when you click an entity anywhere on your dashboard.
-
-Please refer to [this post](https://community.home-assistant.io/t/new-interactive-history-explorer-custom-card/369450/378) on the HA forums for more information on how to enable and configure the option.
-
-The dashboard card uses the same modern look and shows the same **Max** and **Min** chips above every line and bar graph. To hide the chips on the card, set `minMax: enabled: false` in the card config. To go back to the old look, set:
-
-```yaml
-uiLayout:
-  style: classic
-```
-
-For line and bar graphs, the more info panel shows **Max** and **Min** chips above the graph. Each chip shows the highest or lowest value in the visible time range and when it happened. Click a chip to draw a dashed reference line and a value label for it on the graph. Your choice is remembered in the browser. To hide the chips, add this to the card that configures the panel:
-
-```yaml
-infoPanel:
-  minMax:
-    enabled: false
-```
+The card is capable of replacing the history graph in the HA more info popup that appears when you click an entity anywhere on your dashboard. See [3. Set up the more info dialog](#3-set-up-the-more-info-dialog) for how to enable and configure it.
 
 ## Install and configuration
 
 ### HACS
 
-The history explorer card is now part of the default [HACS Home Assistant Community Store](https://hacs.xyz). This is the preferred way to install this card.
+Add this repository to HACS as a custom repository, as described in [1. Install](#1-install). This is the preferred way to install this card.
 
 ### Manual install
 
