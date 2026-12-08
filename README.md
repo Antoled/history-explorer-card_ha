@@ -37,6 +37,10 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
   - [3. Set up the more info dialog](#3-set-up-the-more-info-dialog)
   - [4. Max / Min chips and style options](#4-max--min-chips-and-style-options)
   - [5. Statistics, comparison, zoom and export](#5-statistics-comparison-zoom-and-export)
+- [All features](#all-features)
+- [Controls](#controls)
+- [Complete configuration](#complete-configuration)
+  - [Complete configuration of the more info dialog](#complete-configuration-of-the-more-info-dialog)
 - [Usage](#usage)
   - [Overriding the HA more info history](#overriding-the-ha-more-info-history)
 - [Install and configuration](#install-and-configuration)
@@ -200,6 +204,343 @@ animations: false    # no reveal animation when graphs load
 
 On/off timelines use the new Material colours in the modern style. Your own `stateColors` still take priority, and `uiLayout: style: classic` keeps the original colours.
 
+## All features
+
+**Graphs**
+- **Line graphs** for numeric sensors, with curves, straight lines or steps, gradient fill, dashed styles and several entities per graph.
+- **Bar graphs** for `total_increasing` meters (energy, gas, water): consumption per 10 minutes, hour, day or month, with colour ranges by value and net metering.
+- **Timelines** for on/off and other state entities, with Material colours, localized state names (Open / Closed, Detected / Clear…) and state durations in the tooltip.
+- **Compass arrows** for wind direction and other bearings.
+- **Long term statistics**: data older than the recorder history is loaded from HA statistics automatically.
+- **Wildcards** (`sensor.*_temperature`) with exclusions, to add many entities at once.
+- **Custom processing**: a JavaScript expression can transform values or turn numbers into states.
+
+**Navigation**
+- Drag a graph to slide through time; all graphs stay aligned on the same time range.
+- Previous / next day buttons, a time range selector from a few minutes to 1 year, zoom in / out buttons.
+- **Zoom to an area** by dragging across a graph, with a **back** button to return to the previous zoom.
+- Click the date to go back to now, double click to also reset the zoom.
+
+**Analysis tools (this fork)**
+- **Max / Min** chips: highest and lowest value in the visible range, with the time, and markers on the graph.
+- **Σ Statistics**: mean, change, **energy** from power sensors, **consumption** from meters, totals of bar graphs.
+- **Compare** with the previous day, week, month, year or a chosen date, with the differences in the statistics.
+
+**Export**
+- **CSV** of the history or of the long term statistics.
+- **PNG image** of all visible graphs, with title, time range, comparison and statistics.
+
+**Dashboard and dialog**
+- Entities can be preconfigured in YAML or **added and removed from the card** with the search field; the card remembers them in the browser.
+- **Replaces the history graph in the more info dialog** of every entity, with its own configuration.
+- Modern design in light and dark mode, works on phones, sticky toolbars, full-page panel view.
+- Auto refresh when entities change or at a fixed interval.
+- Translated into English, Italian, French, German, Spanish, Dutch, Polish, Swedish, Danish, Slovak and Russian.
+
+## Controls
+
+| Action | Mouse | Touch |
+|---|---|---|
+| Slide through time | Drag the graph left / right | Swipe the graph |
+| Zoom the time range | Ctrl + mouse wheel, or the – / + buttons | – / + buttons |
+| Zoom to an area | Ctrl + drag, or 🔍 then drag | 🔍 then drag |
+| Back to the previous zoom | ↶ button or double click on the graph | ↶ button |
+| Zoom the Y axis | Shift + mouse wheel over the graph | – |
+| Move the Y axis | Shift + drag | – |
+| Lock the Y axis | 🔒 button at the top left of the graph | 🔒 button |
+| Show the individual samples | Hold Alt while hovering a line | – |
+| Back to now | Click the date | Tap the date |
+| Back to now and default zoom | Double click the date | Double tap the date |
+| Hide / show a line | Click its name in the legend | Tap its name in the legend |
+
+## Complete configuration
+
+Every option of the card in one place. Copy what you need: all options are optional except `type`. The values shown are examples; the comments give the defaults and the possible values. The same reference is in [full-reference-config.yaml](full-reference-config.yaml).
+
+```yaml
+type: custom:history-explorer-card
+
+# Unique name of the card. Needed when you have several history explorer cards, so each one
+# remembers its own dynamically added entities and chip settings in the browser.
+cardName: history-main
+
+# Card title. Use 'hide' to show no title.
+header: 'History explorer'
+
+# ---------------------------------------------------------------------------------------
+# Preconfigured graphs (always shown, in this order)
+# ---------------------------------------------------------------------------------------
+graphs:
+  - type: line                    # line, bar, timeline or arrowline (default: chosen from the entity)
+    title: 'Temperatures'         # optional title above the graph
+    options:
+      height: 250                 # graph height in pixels
+      ymin: 15                    # fixed Y axis minimum (default: automatic)
+      ymax: 30                    # fixed Y axis maximum (default: automatic)
+      ystepSize: 5                # Y axis step (default: automatic)
+      showSamples: false          # draw a dot on every sample
+      showTimeLabels: true        # show the time labels under the graph
+    entities:
+      - entity: sensor.living_room_temperature
+        name: Living room         # label (default: friendly name)
+        color: '#3e95cd'          # line colour, also a CSS variable like --primary-color
+        fill: 'rgba(62,149,205,0.15)'  # fill under the line, 'rgba(0,0,0,0)' for none
+        width: 2                  # line width
+        dashMode: solid           # solid, points, shortlines, longlines or pointline
+        lineMode: curves          # curves, lines or stepped
+        scale: 1.0                # multiply the values
+        unit: '°C'                # override the unit
+        hidden: false             # start hidden (click the legend to show)
+        decimation: fast          # false, fast or accurate
+        process: 'state'          # JS expression to transform the value, see "Custom data processing"
+      - entity: sensor.*_temperature   # wildcards are allowed
+        exclude:
+          - entity: sensor.cpu_temperature
+
+  - type: bar                     # consumption per interval of a total_increasing meter
+    options:
+      interval: hourly            # 10m, hourly, daily or monthly
+      stacked: false              # stack the bars of several entities
+    entities:
+      - entity: sensor.house_energy
+        color: '#cd3e3e'          # or colour ranges by value:
+        # color:
+        #   '0.0': blue
+        #   '1.0': green
+        #   '1.5': red
+        netBars: false            # true for meters that can go down (net metering)
+
+  - type: timeline                # on/off and other state entities
+    entities:
+      - entity: binary_sensor.front_door
+      - entity: binary_sensor.*_motion
+
+  - type: arrowline               # wind direction as compass arrows
+    entities:
+      - entity: sensor.wind_bearing
+        color: '#333'
+        fill: '#ddd'
+
+# ---------------------------------------------------------------------------------------
+# Options for entities by entity id, device class or domain.
+# Used for graphs added from the UI and by the more info dialog.
+# ---------------------------------------------------------------------------------------
+entityOptions:
+  humidity:                       # device class
+    color: '#3ecd95'
+    fill: 'rgba(151,205,187,0.15)'
+    width: 2
+    dashMode: solid
+    lineMode: lines
+    scale: 1.0
+    hidden: false
+    showSamples: false
+    height: 200
+  energy:
+    type: bar                     # force the graph type
+    interval: daily
+    netBars: false
+  sensor.soil_moisture:           # single entity: turn numbers into states
+    type: timeline
+    process: '( state < 30 ) ? "dry" : ( state > 70 ) ? "wet" : "normal"'
+
+# ---------------------------------------------------------------------------------------
+# Timeline state colours: state, device_class.state, domain.state or entity_id.state
+# ---------------------------------------------------------------------------------------
+stateColors:
+  on: '#ffb300'
+  door.on: '#e53935'
+  person.home: '#43a047'
+  binary_sensor.front_door.on: '--primary-color'
+stateColorSeed: 137               # seed for the automatic colours of unknown states
+stateTextMode: auto               # auto (Open/Closed…), raw or hide
+
+# ---------------------------------------------------------------------------------------
+# New design and tools (this fork)
+# ---------------------------------------------------------------------------------------
+minMax:
+  enabled: true                   # Max / Min chips on line and bar graphs
+rangeStats:
+  enabled: true                   # Statistics chip (mean, change, energy, consumption, total)
+compare:
+  enabled: true                   # Compare chip
+  default: day                    # start with a comparison: day, week, month or year (omit for none)
+animations: true                  # reveal animation and marker fade-in
+
+# ---------------------------------------------------------------------------------------
+# Time range and refresh
+# ---------------------------------------------------------------------------------------
+defaultTimeRange: 24h             # m, h, d, w, o (months) or y, e.g. 30m, 2d, 1w, 3o, 1y
+defaultTimeOffset: 0h             # shift the end of the view: -1d, or 1D to end at the next midnight
+refresh:
+  automatic: true                 # redraw when a shown entity changes
+  interval: 60                    # also reload every N seconds
+
+# ---------------------------------------------------------------------------------------
+# Lines, axes and labels
+# ---------------------------------------------------------------------------------------
+lineMode: curves                  # curves, lines or stepped
+lineWidth: 2.0
+lineGraphHeight: 250
+barGraphHeight: 150
+timelineBarHeight: 24
+timelineBarSpacing: 40
+rounding: 2                       # decimals in tooltips, labels and statistics
+decimation: fast                  # false, fast or accurate
+showUnavailable: false            # show gaps where the sensor was unavailable
+showCurrentValues: true           # current value in the legend
+axisAddMarginMin: false           # extra space under the curves
+axisAddMarginMax: false           # extra space above the curves
+labelAreaWidth: 65                # width of the Y axis label area
+labelsVisible: true               # Y axis labels and timeline row names
+legendVisible: true
+timeTicks:
+  density: high                   # low, medium, high, higher or highest
+  densityOverride: medium         # fixed density, ignores the screen width
+  dateFormat: short               # short dates on the ticks
+
+# ---------------------------------------------------------------------------------------
+# Tooltip and cursor line
+# ---------------------------------------------------------------------------------------
+tooltip:
+  size: auto                      # auto, full, slim or compact
+  showDuration: false             # how long a timeline state lasted
+  showLabel: true                 # entity name in line graph tooltips
+  showColorsLine: true
+  showColorsTimeline: true
+  stateTextMode: auto             # auto, raw or hide
+cursor:
+  mode: auto                      # auto, all or hide
+  types: [timeline, line]         # graph types that show the vertical cursor line
+
+# ---------------------------------------------------------------------------------------
+# Entity search field (dynamically added graphs)
+# ---------------------------------------------------------------------------------------
+recordedEntitiesOnly: false       # list only entities found in the database
+filterEntities:                   # list only these (wildcards allowed)
+  - sensor.*
+  - binary_sensor.*
+combineSameUnits: false           # put added entities with the same unit in one graph
+
+# ---------------------------------------------------------------------------------------
+# CSV export (menu ⌄ > Export as CSV)
+# ---------------------------------------------------------------------------------------
+csv:
+  separator: ','
+  timeFormat: 'YYYY-MM-DD HH:mm:ss'
+  exportAttributes: false
+  statisticsPeriod: hour          # 5minute, hour, day, week or month
+  numberLocale: it-IT             # format numbers for this locale
+
+# ---------------------------------------------------------------------------------------
+# Long term statistics, used for data older than the recorder history
+# ---------------------------------------------------------------------------------------
+statistics:
+  enabled: true
+  mode: mean                      # mean, min or max
+  period: hour                    # 5minute, hour, day or month
+  retention: 10                   # days of history kept by the recorder (default: automatic)
+  force: false                    # use only long term statistics
+
+# ---------------------------------------------------------------------------------------
+# Look and layout
+# ---------------------------------------------------------------------------------------
+uimode: auto                      # dark or light to force a mode (default: follows the theme)
+uiLayout:
+  style: modern                   # modern (default) or classic
+  toolbar: top                    # top, bottom, both or hide
+  selector: bottom                # top, bottom, both or hide
+  sticky: hide                    # top, bottom or both: keep the bars visible when scrolling
+  invertZoom: false               # swap the + and - zoom buttons
+  interval: show                  # hide to remove the interval selector of bar graphs
+uiColors:
+  buttons: '#03a9f41f'            # background of the toolbar (default: theme)
+  selector: '#ffffff'             # background of the entity search field
+  closeButton: '#0000001f'        # close button of added graphs (classic style)
+  labels: '#333'
+  gridlines: 'rgba(0,0,0,0.1)'
+  cursorline: 'rgba(0,0,0,0.3)'
+
+# ---------------------------------------------------------------------------------------
+# More info dialog, see the next section
+# ---------------------------------------------------------------------------------------
+infoPanel: {}
+```
+
+### Complete configuration of the more info dialog
+
+The options of the more info dialog go under `infoPanel:` in **one** history explorer card. The card copies them to the browser, so open the dashboard with that card once after changing them, then reload the page. Enable the dialog from the **⌄** menu of the card (see [3. Set up the more info dialog](#3-set-up-the-more-info-dialog)).
+
+```yaml
+type: custom:history-explorer-card
+cardName: history-main
+infoPanel:
+  defaultTimeRange: 24h           # time range when the dialog opens
+  defaultTimeOffset: 0h
+  lineGraphHeight: 250
+  barGraphHeight: 150
+  timelineBarHeight: 24
+  lineMode: lines                 # curves, lines or stepped
+  lineWidth: 2
+  rounding: 2
+  decimation: fast
+  showUnavailable: false
+  axisAddMarginMin: false
+  axisAddMarginMax: false
+  stateTextMode: auto
+  stateColorSeed: 137
+  uimode: auto                    # dark or light to force a mode
+  minMax:
+    enabled: true                 # Max / Min chips
+  rangeStats:
+    enabled: true                 # Statistics chip
+  compare:
+    enabled: true                 # Compare chip
+  animations: true
+  uiLayout:
+    toolbar: show                 # hide to remove the toolbar
+    invertZoom: false
+    interval: show                # hide to remove the bar interval selector
+  refresh:
+    automatic: true               # redraw when the entity changes
+  tooltip:
+    size: auto
+    showDuration: true
+    showLabel: true
+    showColorsLine: true
+    showColorsTimeline: true
+    stateTextMode: auto
+  cursor:
+    mode: hide
+    types: [all]
+  timeTicks:
+    density: high
+    densityOverride: medium
+    dateFormat: short
+  statistics:
+    enabled: true
+    mode: mean
+    period: hour
+  uiColors:
+    labels: '#333'
+    gridlines: 'rgba(0,0,0,0.1)'
+    cursorline: 'rgba(0,0,0,0.3)'
+  stateColors:
+    door.on: '#e53935'
+  entityOptions:                  # per entity, device class or domain
+    temperature:
+      color: '#e65100'
+    energy:
+      type: bar
+      interval: daily
+    sensor.wifi_signal:
+      type: line
+  exclude:                        # keep the standard HA graph for these
+    input_boolean: true
+    climate: true
+    sensor.uptime: true
+```
+
 ## Usage
 
 The history explorer card can be configured interactively through the UI or manually through YAML. The card can contain one or multiple charts, every chart can display the history of one or multiple entities. Currently the card supports line charts for numerical entities and timeline charts for non-numerical ones. The order the charts are displayed in the history, as well as the colors used for charts and timeline states are all fully configurable.
@@ -238,7 +579,7 @@ You can now add the card to your dashboard as usual. You may have to refresh the
 
 ### Full configuration reference
 
-To see a list of all possible configuration options, check the [Full reference config](full-reference-config.yaml) file, which provides an example of all config parameters for the card, along with their defaults and a short explanation of their functionality.
+All configuration options, with comments, are listed in [Complete configuration](#complete-configuration) above and in the [full-reference-config.yaml](full-reference-config.yaml) file.
 
 ### Interactive configuration
 
