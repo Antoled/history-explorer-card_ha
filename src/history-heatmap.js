@@ -42,6 +42,17 @@ function pickDataset(g)
     return ds.find(d => !d.isCompare && d.entity_id);
 }
 
+// Measurements: cold to warm diverging scale. Counters (consumption): light to dark warm scale.
+const PALETTE_MEAN = ['#3b4cc0', '#4f8fe6', '#4cc3e0', '#7ee0a0', '#f6e05e', '#f6a33d', '#e8572f', '#b40426'];
+const PALETTE_SUM  = ['#fff3b0', '#fdd36a', '#fca64c', '#f4733a', '#e0402e', '#b3132c', '#7a0a2a'];
+
+function paletteFor(instance, mode)
+{
+    const c = instance.pconfig?.heatmapColors;
+    if( Array.isArray(c) && c.length >= 2 ) return c;
+    return ( mode === 'change' ) ? PALETTE_SUM : PALETTE_MEAN;
+}
+
 export function heatmapSupported(type)
 {
     return type === 'line' || type === 'bar';
@@ -186,15 +197,21 @@ export function drawHeatmap(instance, g)
     const cw = gw / d.days, ch = gh / 24;
     const gap = ( cw > 6 && ch > 5 ) ? 1.5 : 0.75;
 
-    let lo = Infinity, hi = -Infinity;
-    for( const col of d.grid ) for( const v of col ) if( v !== null ) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    const has = isFinite(lo);
-    if( has && lo === hi ) { hi = lo + 1; }
+    // Colour range from the 2nd to the 98th percentile, so a single spike doesn't flatten the map
+    const vals = [];
+    for( const col of d.grid ) for( const v of col ) if( v !== null ) vals.push(v);
+    vals.sort((a, b) => a - b);
+    const has = vals.length > 0;
+    const q = (f) => vals[Math.min(vals.length - 1, Math.max(0, Math.round(f * (vals.length - 1))))];
+    let lo = has ? q(0.02) : 0, hi = has ? q(0.98) : 1;
+    if( has && hi - lo < 1e-9 ) { lo = vals[0]; hi = vals[vals.length - 1]; }
+    if( has && hi - lo < 1e-9 ) { hi = lo + 1; }
 
-    const base = rgbOf(d.color);
+    const stops = paletteFor(instance, d.mode).map(rgbOf);
     const colorFor = (v) => {
-        const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
-        return mix(track, base, 0.2 + 0.8 * Math.pow(t, 0.9));
+        const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (stops.length - 1);
+        const i = Math.min(stops.length - 2, Math.floor(t));
+        return mix(stops[i], stops[i + 1], t - i);
     };
 
     // Cells
@@ -239,8 +256,7 @@ export function drawHeatmap(instance, g)
         const hbW = ctx.measureText(hb).width;
         const bx = W - right - hbW - 6 - bw;
         const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-        grad.addColorStop(0, mix(track, base, 0.2));
-        grad.addColorStop(1, mix(track, base, 1));
+        stops.forEach((c, i) => grad.addColorStop(i / (stops.length - 1), `rgb(${c.join(',')})`));
         ctx.fillStyle = grad;
         ctx.beginPath();
         if( ctx.roundRect ) ctx.roundRect(bx, ly - 4, bw, 8, 4); else ctx.rect(bx, ly - 4, bw, 8);

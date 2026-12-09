@@ -119,10 +119,12 @@ rangeStats:
 compare:
   enabled: true                   # Compare chip
   default: day                    # start with a comparison: day, week, month or year (omit for none)
+  color: '#ff9800'                # colour of the compared data (default: contrasting the graph colour)
 animations: true                  # reveal animation and marker fade-in
 autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
 heatmap:
   enabled: true                   # heat map button on line and bar graphs
+  colors: ['#3b4cc0', '#7ee0a0', '#f6e05e', '#b40426']   # optional colour scale, low to high
 quickRanges: true                 # Today / Yesterday / This week / This month in the range selector
 touch:
   pinchZoom: true                 # pinch with two fingers to zoom

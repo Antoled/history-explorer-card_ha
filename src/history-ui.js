@@ -176,6 +176,7 @@ export const SHARED_STYLE = `
     .hec-stat-row.hec-tl .hec-stat-v { font-size: 13px; }
     .hec-stat-row.hec-tl .hec-stat-name { flex-basis: 100%; }
     @media (min-width: 600px) { .hec-stat-row.hec-tl .hec-stat-name { flex-basis: 110px; } }
+    .hec-cmp-mark { display: inline-block; width: 12px; height: 0; margin-right: 4px; vertical-align: middle; border-top: 2px dashed var(--hec-cmp); }
     .hec-stat-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .hec-stat {
         display: flex;
@@ -458,17 +459,20 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
         const d = Math.floor(h / 24), hh = h % 24;
         return hh ? `${d} ${i18n('ui.tools.u_day')} ${hh} h` : `${d} ${i18n('ui.tools.u_day')}`;
     };
-    const costTile = (s, c) => ( s.cost !== undefined ) ? tile(i18n('ui.tools.cost'), money(s.cost), c?.cost !== undefined ? `${cmpLabel()} ${money(c.cost)}${pct(s.cost, c.cost)}` : '') : '';
+    const costTile = (s, c, cl) => ( s.cost !== undefined ) ? tile(i18n('ui.tools.cost'), money(s.cost), c?.cost !== undefined ? `${cl} ${money(c.cost)}${pct(s.cost, c.cost)}` : '') : '';
 
     const renderStats = (rows, type, chart) => {
         if( !rows?.length ) return `<div class="hec-stat-row">${tile(i18n('ui.tools.stats'), '–')}</div>`;
         const multi = rows.length > 1;
-        const cl = cmpLabel();
+        const label = cmpLabel();
         const stateName = (st, idx) => {
             try { return chart.options.elements.textFunction(st, chart.data.datasets, idx) || st; } catch( e ) { return st; }
         };
         return rows.map(r => {
             const s = r.stats, c = r.compare;
+            // The compared values get a mark in the colour of the comparison line
+            const cds = c ? chart.data.datasets.find(d => d.isCompare && d.compareOf === r.index) : null;
+            const cl = cds?.hecColor ? `<span class="hec-cmp-mark" style="--hec-cmp:${cds.hecColor}"></span>${label}` : label;
             let h = `<div class="hec-stat-row${type === 'timeline' ? ' hec-tl' : ''}">`;
             if( multi ) h += `<span class="hec-stat-name">${type === 'timeline' ? '' : `<span class="hec-stat-dot" style="background:${r.color}"></span>`}${r.name ?? ''}</span>`;
             if( type === 'timeline' ) {
@@ -484,7 +488,7 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
             } else if( type === 'bar' ) {
                 h += tile(i18n('ui.tools.total'), formatValue(s.total, r.unit), c ? `${cl} ${formatValue(c.total, r.unit)}${pct(s.total, c.total)}` : '');
                 h += tile(i18n('ui.tools.per_interval'), formatValue(s.perBar, r.unit), c ? `${cl} ${formatValue(c.perBar, r.unit)}` : '');
-                h += costTile(s, c);
+                h += costTile(s, c, cl);
             } else {
                 h += tile(i18n('ui.tools.mean'), formatValue(s.mean, r.unit), c ? `${cl} ${formatValue(c.mean, r.unit)}` : '');
                 h += tile(i18n('ui.tools.delta'), signed(s.delta, r.unit), c ? `${cl} ${signed(c.delta, r.unit)}` : '');
@@ -496,7 +500,7 @@ export function createMinMax(instance, chipMin, chipMax, storageKey, redraw, ext
                 }
                 if( s.consumption !== undefined )
                     h += tile(i18n('ui.tools.consumption'), formatValue(s.consumption, r.unit), c?.consumption !== undefined ? `${cl} ${formatValue(c.consumption, r.unit)}${pct(s.consumption, c.consumption)}` : '');
-                h += costTile(s, c);
+                h += costTile(s, c, cl);
                 for( const a of s.above ?? [] )
                     h += tile(`${i18n('ui.tools.above')} ${formatValue(a.value, r.unit)}`, dur(a.ms));
             }

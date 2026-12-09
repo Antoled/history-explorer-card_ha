@@ -22,7 +22,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.61';
+const Version = '1.0.62';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -3875,6 +3875,7 @@ class HistoryExplorerCard extends HTMLElement
 
         initCompare(this.instance);
         if( config.compare?.default ) this.instance.compare.mode = config.compare.default;
+        this.instance.compare.color = config.compare?.color;
 
         this.instance.g_id = 0;
 
@@ -3919,6 +3920,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.animations =             config.animations !== false;
         this.instance.pconfig.autoFitY =               config.autoFitY !== false;
         this.instance.pconfig.heatmapEnabled =         config.heatmap?.enabled !== false;
+        this.instance.pconfig.heatmapColors =          config.heatmap?.colors;
         this.instance.pconfig.quickRanges =            config.quickRanges !== false;
         this.instance.pconfig.pinchZoom =              config.touch?.pinchZoom !== false;
         this.instance.pconfig.touchValues =            config.touch?.tapValues !== false;

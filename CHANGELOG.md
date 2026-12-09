@@ -3,6 +3,11 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.62] - 2026-12-09
+### Changed
+- Heat map: multi-colour scales instead of shades of the graph colour. Measurements use a blue → green → yellow → red scale, consumption a light yellow → dark red scale. The colour range goes from the 2nd to the 98th percentile, so a single spike no longer makes all other hours look the same. Own colours with `heatmap: colors: [...]`.
+- Comparison: the compared period is drawn in a contrasting colour (the complementary hue of the graph colour, e.g. orange for a blue line), and the compared values in the statistics have a small mark in that colour. Choose the colour with `compare: color: '#ff9800'`.
+
 ## [v1.0.61] - 2026-12-09
 ### Fixed
 - Event markers (`events:`) covered the whole graph with stripes when automations run often: every event drew a dashed line down the plot area. Close events are now grouped in one marker at the top of the graph, and only the marker under the pointer or finger shows its line and label (for example "20:10–20:58 · 25 × Battery charged").

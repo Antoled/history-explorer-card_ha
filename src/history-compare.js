@@ -13,6 +13,27 @@ const DAY = 86400000;
 
 function moment() { return window.HXLocal_moment(...arguments); }
 
+// A colour clearly different from the graph colour: the complementary hue, saturated
+export function compareColor(color, configured)
+{
+    if( configured ) return configured;
+    const rgba = hexToRgba(typeof color === 'string' ? color : '', 1);
+    const m = rgba?.match(/rgba\(([\d.]+),([\d.]+),([\d.]+)/);
+    if( !m ) return '#ff9800';
+    const r = m[1] / 255, g = m[2] / 255, b = m[3] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if( d < 0.08 ) return '#ff9800';           // grey lines: orange
+    if( mx === r ) h = ((g - b) / d) % 6; else if( mx === g ) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    h = (h * 60 + 360 + 180) % 360;
+    // HSL to RGB, s = 0.85, l = 0.55
+    const S = 0.85, L = 0.55;
+    const C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), M = L - C / 2;
+    const [a, bb, c] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    const hx = (v) => Math.round((v + M) * 255).toString(16).padStart(2, '0');
+    return `#${hx(a)}${hx(bb)}${hx(c)}`;
+}
+
 export function initCompare(instance)
 {
     if( !instance.compare ) {
@@ -272,7 +293,7 @@ function applyCompare(instance)
                     data = r.s.map(p => ({ x: p.x + off, y: p.y }));
                 }
 
-                const color = typeof base.borderColor === 'string' ? base.borderColor : '#888888';
+                const color = compareColor(base.borderColor, instance.compare.color);
 
                 datasets.push({
                     hecRaw: raw ? () => raw : undefined,
@@ -283,8 +304,9 @@ function applyCompare(instance)
                     unit: base.unit,
                     domain: base.domain,
                     entity_id: base.entity_id,
-                    borderColor: ( g.type === 'bar' ) ? (hexToRgba(color, 0.45) ?? color) : (hexToRgba(color, 0.65) ?? color),
-                    backgroundColor: ( g.type === 'bar' ) ? (hexToRgba(color, 0.35) ?? color) : 'rgba(0,0,0,0)',
+                    hecColor: color,
+                    borderColor: ( g.type === 'bar' ) ? (hexToRgba(color, 0.9) ?? color) : (hexToRgba(color, 0.9) ?? color),
+                    backgroundColor: ( g.type === 'bar' ) ? (hexToRgba(color, 0.55) ?? color) : 'rgba(0,0,0,0)',
                     borderWidth: ( g.type === 'bar' ) ? base.borderWidth : Math.max(1.5, (base.borderWidth ?? 2) - 0.5),
                     borderDash: ( g.type === 'bar' ) ? undefined : [6, 4],
                     fill: false,

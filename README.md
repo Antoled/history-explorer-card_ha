@@ -189,7 +189,7 @@ uiLayout:
 | Meter on a line graph (kWh, m³, L…) | also **Consumption**: the sum of the increases, meter resets are ignored |
 | Bar graph (e.g. `total_increasing` energy) | **Total** of the visible bars and **Avg / bar** |
 
-**Compare** overlays the same time window from the past: previous day, week, month, year, or a date you pick. Line graphs get a dashed line, bar graphs a lighter bar next to each bar. With statistics on, every value also shows the compared value and, for energy and totals, the difference in percent. The comparison applies to all graphs of the card; panning and zooming keep it in sync.
+**Compare** overlays the same time window from the past: previous day, week, month, year, or a date you pick. The compared data is drawn in a contrasting colour (orange for a blue line, for example): a dashed line on line graphs, a bar next to each bar on bar graphs. In the statistics, the compared values have a small mark in the same colour. With statistics on, every value also shows the compared value and, for energy and totals, the difference in percent. The comparison applies to all graphs of the card; panning and zooming keep it in sync.
 
 **Zoom to an area**: press the magnifier button and drag across a graph, or hold **Ctrl** and drag on desktop. The selected time range is shown while you drag. The **↶** button that appears in the toolbar, or a double click on a graph, goes back to the previous zoom.
 
@@ -204,6 +204,7 @@ rangeStats:
 compare:
   enabled: false     # hide the Compare chip
   default: day       # or start with a comparison on: day, week, month or year (card only)
+  color: '#ff9800'   # colour of the compared data (default: contrasting the graph colour)
 animations: false    # no reveal animation when graphs load
 ```
 
@@ -262,7 +263,7 @@ events: true                      # automation.*, script.* and scene.*
 #   timelines: false              # also draw them on timelines
 ```
 
-**Heat map** – the grid button next to the chips of a line or bar graph switches the graph to an hour × day map of the last 7 to 31 days (depending on the visible range): hourly mean for measurements, hourly consumption for meters. Point at a cell to see its value. It uses the long term statistics, so the entity needs a `state_class`. Hide the button with `heatmap: enabled: false`.
+**Heat map** – the grid button next to the chips of a line or bar graph switches the graph to an hour × day map of the last 7 to 31 days (depending on the visible range): hourly mean for measurements (blue = low, red = high), hourly consumption for meters (light yellow to dark red). Point at a cell to see its value. Use your own scale with `heatmap: colors: ['#2c7bb6', '#ffffbf', '#d7191c']`. It uses the long term statistics, so the entity needs a `state_class`. Hide the button with `heatmap: enabled: false`.
 
 **Quick ranges** – the time range selector has *Today*, *Yesterday*, *This week* and *This month* at the end of the list. The week starts on the first day set in your Home Assistant profile.
 
@@ -462,10 +463,12 @@ rangeStats:
 compare:
   enabled: true                   # Compare chip
   default: day                    # start with a comparison: day, week, month or year (omit for none)
+  color: '#ff9800'                # colour of the compared data (default: contrasting the graph colour)
 animations: true                  # reveal animation and marker fade-in
 autoFitY: true                    # fit the Y axis to the visible time range (false: to all loaded data)
 heatmap:
   enabled: true                   # heat map button on line and bar graphs
+  colors: ['#3b4cc0', '#7ee0a0', '#f6e05e', '#b40426']   # optional colour scale, low to high
 quickRanges: true                 # Today / Yesterday / This week / This month in the range selector
 touch:
   pinchZoom: true                 # pinch with two fingers to zoom

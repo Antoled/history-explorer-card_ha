@@ -277,12 +277,14 @@ function hecHookInfoPanel()
             instance.pconfig.animations = config.animations !== false;
             instance.pconfig.autoFitY = config.autoFitY !== false;
             instance.pconfig.quickRanges = config.quickRanges !== false;
+            instance.pconfig.heatmapColors = config.heatmap?.colors;
             instance.pconfig.pinchZoom = config.touch?.pinchZoom !== false;
             instance.pconfig.touchValues = config.touch?.tapValues !== false;
             instance.pricing = buildPricing(config.cost, instance._hass);
             instance.events = parseEventsConfig(config.events);
 
             initCompare(instance);
+            instance.compare.color = config.compare?.color;
 
             this._setupMinMax(instance);
 
