@@ -250,7 +250,7 @@ cost:
   water: 0.002                    # price per L (device class water)
 ```
 
-**Events** – show when automations ran, scripts started and scenes were activated, as small triangles at the top of the graphs. Hover or tap a triangle to see the name and time. Data comes from the logbook, for ranges up to 31 days.
+**Events** – show when automations ran, scripts started and scenes were activated, as small triangles at the top of the graphs. Events close in time are grouped in one triangle. Hover or tap a triangle to see the name and time (or how many events it groups). If an automation runs very often, list only the entities you care about. Data comes from the logbook, for ranges up to 31 days.
 
 ```yaml
 events: true                      # automation.*, script.* and scene.*

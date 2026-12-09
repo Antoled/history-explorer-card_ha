@@ -80,7 +80,8 @@ const lang_en =
             "graph" : "Graph",
             "heatmap_mean" : "hourly mean",
             "heatmap_sum" : "per hour",
-            "no_data" : "No data"
+            "no_data" : "No data",
+            "events" : "events"
         }
     }
 }
@@ -167,7 +168,8 @@ const lang_it =
             "graph" : "Grafico",
             "heatmap_mean" : "media oraria",
             "heatmap_sum" : "per ora",
-            "no_data" : "Nessun dato"
+            "no_data" : "Nessun dato",
+            "events" : "eventi"
         }
     }
 }

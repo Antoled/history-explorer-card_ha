@@ -7,6 +7,7 @@
 // --------------------------------------------------------------------------------------
 
 import { parseColor } from "./history-default-colors.js";
+import { i18n } from "./languages.js";
 
 const FONT = 'Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif';
 
@@ -162,15 +163,16 @@ export const overlay_plugin = {
         if( !ev?.list?.length ) return;
         const { chartArea: { top, left, right } } = chart;
         let hover = null;
-        if( evt.type !== 'mouseout' && evt.y >= top - 2 && evt.y <= top + 14 && evt.x >= left && evt.x <= right ) {
-            let best = 9;
+        if( evt.type !== 'mouseout' && evt.y >= top - 4 && evt.y <= top + 18 && evt.x >= left - 4 && evt.x <= right + 4 ) {
+            let best = 10;
             for( const m of chart.hecEventMarks ?? [] ) {
                 const d = Math.abs(m.x - evt.x);
-                if( d < best ) { best = d; hover = m.e; }
+                if( d < best ) { best = d; hover = m; }
             }
         }
-        if( hover !== chart.hecEventHover ) {
-            chart.hecEventHover = hover;
+        const key = hover ? hover.key : null;
+        if( key !== chart.hecEventHover ) {
+            chart.hecEventHover = key;
             chart.canvas.style.cursor = hover ? 'pointer' : '';
             chart.draw();
         }
@@ -185,46 +187,65 @@ export const overlay_plugin = {
         const accent = accentColor(chart);
         const dark = inst.ui?.darkMode;
 
-        // Events
+        // Events: close events are grouped in one marker, so busy automations don't cover
+        // the graph. Only the marker under the pointer gets a line down the plot area.
         chart.hecEventMarks = [];
         const ev = inst.events;
         if( ev?.list?.length && ( chart.config.type !== 'timeline' || ev.onTimelines ) ) {
             const t0 = xs.min, t1 = xs.max;
-            ctx.save();
-            let lastX = -100;
+            const groups = [];
             for( const e of ev.list ) {
                 if( e.t < t0 || e.t > t1 ) continue;
-                const x = Math.round(xs.getPixelForValue(e.t)) + 0.5;
-                chart.hecEventMarks.push({ x, e });
-                ctx.strokeStyle = withAlpha(e.color ?? accent, 0.35);
-                ctx.lineWidth = 1;
-                ctx.setLineDash([2, 3]);
-                ctx.beginPath();
-                ctx.moveTo(x, top + 8);
-                ctx.lineTo(x, bottom);
-                ctx.stroke();
-                ctx.setLineDash([]);
-                if( x - lastX < 3 ) continue;
-                lastX = x;
-                ctx.fillStyle = e.color ?? accent;
+                const x = xs.getPixelForValue(e.t);
+                const g = groups[groups.length - 1];
+                if( g && x - g.x0 < 16 ) { g.items.push(e); g.x1 = x; }
+                else groups.push({ x0: x, x1: x, items: [e] });
+            }
+            ctx.save();
+            let hovered = null;
+            for( const g of groups ) {
+                const x = Math.round((g.x0 + g.x1) / 2) + 0.5;
+                const key = `${g.items[0].t}|${g.items.length}`;
+                const m = { x, key, g };
+                chart.hecEventMarks.push(m);
+                if( key === chart.hecEventHover ) hovered = m;
+                const n = g.items.length;
+                const color = g.items[0].color ?? accent;
+                const r = ( n > 1 ) ? 5.5 : 4.5;
+                ctx.fillStyle = color;
                 ctx.strokeStyle = dark ? '#1c1c1c' : '#ffffff';
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
-                ctx.moveTo(x, top + 9);
-                ctx.lineTo(x - 4.5, top + 2);
-                ctx.lineTo(x + 4.5, top + 2);
+                ctx.moveTo(x, top + 2 + r * 1.5);
+                ctx.lineTo(x - r, top + 2);
+                ctx.lineTo(x + r, top + 2);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
             }
-            const h = chart.hecEventHover;
-            if( h && h.t >= t0 && h.t <= t1 ) {
-                const x = xs.getPixelForValue(h.t);
-                const time = window.HXLocal_moment(h.t).format(( t1 - t0 > 86400000 ) ? 'D MMM HH:mm' : 'HH:mm');
-                const text = `${time} · ${h.name}`;
+            if( hovered ) {
+                const g = hovered.g, n = g.items.length;
+                const color = g.items[0].color ?? accent;
+                ctx.strokeStyle = withAlpha(color, 0.6);
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(hovered.x, top + 12);
+                ctx.lineTo(hovered.x, bottom);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                const fmt = ( t1 - t0 > 86400000 ) ? 'D MMM HH:mm' : 'HH:mm';
+                const mo = window.HXLocal_moment;
+                let text;
+                if( n === 1 ) text = `${mo(g.items[0].t).format(fmt)} · ${g.items[0].name}`;
+                else {
+                    const names = new Set(g.items.map(e => e.name));
+                    const span = `${mo(g.items[0].t).format(fmt)}–${mo(g.items[n - 1].t).format('HH:mm')}`;
+                    text = ( names.size === 1 ) ? `${span} · ${n} × ${g.items[0].name}` : `${span} · ${n} ${i18n('ui.tools.events')}`;
+                }
                 const w = pillWidth(ctx, text);
-                const lx = Math.max(left, Math.min(right - w, x - w / 2));
-                pill(ctx, lx, top + 12, text, h.color ?? accent, '#ffffff', 'left');
+                const lx = Math.max(left, Math.min(right - w, hovered.x - w / 2));
+                pill(ctx, lx, top + 14, text, color, '#ffffff', 'left');
             }
             ctx.restore();
         }

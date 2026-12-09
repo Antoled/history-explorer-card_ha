@@ -3,6 +3,10 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.61] - 2026-12-09
+### Fixed
+- Event markers (`events:`) covered the whole graph with stripes when automations run often: every event drew a dashed line down the plot area. Close events are now grouped in one marker at the top of the graph, and only the marker under the pointer or finger shows its line and label (for example "20:10–20:58 · 25 × Battery charged").
+
 ## [v1.0.60] - 2026-12-08
 ### Added
 - **Timeline statistics**: the Σ Statistics chip is now also on timelines. On/off entities show time on (with percentage), activations, average and longest activation; other entities show the three longest states.
