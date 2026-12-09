@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.63**: **History Explorer Widget**, a compact graph with the current value and its change, to keep on your dashboards. Tap it to open the full explorer.
 - **New in 1.0.60**: on/off statistics for timelines (time on, activations, average and longest), **energy cost**, **threshold lines and coloured bands** (with time above the threshold), an **hour × day heat map**, **automations, scripts and scenes as markers** on the graphs, **quick ranges** (Today, Yesterday, This week, This month), **pinch to zoom** and **tap to read the values** on phones.
 
 | Dashboard card (light) | Dashboard card (dark) |
@@ -276,6 +277,39 @@ touch:
   tapValues: false                # turn off the pinned cursor on tap
 ```
 
+### 7. Dashboard widget
+
+`custom:history-explorer-widget` is a compact graph to keep on a dashboard, next to your other cards. It has no toolbar and doesn't pan: it always shows the last hours (24 by default) and updates live. The header shows the current value and how much it changed in the window; for meters (bar graphs) it shows the consumption in the window, with the meter reading below. **Tap it to open the more info dialog**, where the full explorer is (with the history info panel enabled).
+
+![Widgets](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/widgets-light.png)
+
+```yaml
+type: custom:history-explorer-widget
+entity: sensor.house_power        # or entities: [ ... ] for several lines / timeline rows
+title: House power                # default: the friendly name
+range: 24h                        # 30m, 6h, 24h, 7d, 1w, 1o (month)... or hours_to_show: 24
+graph: line                       # line, bar or timeline (default: chosen from the entity)
+height: 150
+style: sparkline                  # optional: no axes and no grid, 70 px high
+interval: hourly                  # bar graphs: 10m, hourly, daily, monthly
+show:
+  header: true                    # current value and change
+  extremas: false                 # Max / Min markers
+  axis: true                      # time labels
+  legend: false
+  pulse: true                     # pulsing dot on the latest value
+thresholds:                       # same options as the card
+  - value: 3000
+    label: 3 kW
+bands:
+  - from: 20
+    to: 22
+    color: '#43a047'
+tap_action: more-info             # or none
+```
+
+Most display options of the card (`lineMode`, `lineWidth`, `rounding`, `stateColors`, `entityOptions`, `events`, `uiColors`, `tooltip`...) work in the widget too.
+
 ## All features
 
 **Graphs**
@@ -310,6 +344,7 @@ touch:
 - **PNG image** of all visible graphs, with title, time range, comparison and statistics.
 
 **Dashboard and dialog**
+- **Dashboard widget**: compact graph with the current value and its change, tap to explore.
 - Entities can be preconfigured in YAML or **added and removed from the card** with the search field; the card remembers them in the browser.
 - **Replaces the history graph in the more info dialog** of every entity, with its own configuration.
 - Modern design in light and dark mode, works on phones, sticky toolbars, full-page panel view.

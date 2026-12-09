@@ -14,6 +14,7 @@ import { overlay_plugin } from "./history-chart-overlay.js";
 import { parseEventsConfig, updateEvents } from "./history-events.js";
 import { toggleHeatmap, updateHeatmap } from "./history-heatmap.js";
 import { buildPricing } from "./history-stats.js";
+import { widgetToCardConfig, widgetHeaderHtml, updateWidgetHeader, widgetTap, WIDGET_STYLE, applySparkline, startPulse } from "./history-widget.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, modernStateColors, modernStateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
@@ -22,7 +23,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.62';
+const Version = '1.0.63';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1587,6 +1588,7 @@ export class HistoryCardState {
         if( this.compare?.mode ) updateCompare(this);
         if( this.events ) updateEvents(this);
         for( const g of this.graphs ) if( g.heat?.on ) updateHeatmap(this, g);
+        if( this.widget ) { updateWidgetHeader(this); for( const g of this.graphs ) g.pulse?.redraw?.(); }
     }
 
 
@@ -2074,6 +2076,9 @@ export class HistoryCardState {
 
     pointerDown(event)
     {
+        // Widgets don't pan or zoom: a tap opens the more info dialog
+        if( this.widget ) return;
+
         if( event.pointerType === 'touch' && this.state.pinch ) { this.touchDown(event); return; }
 
         panstate.g = null;
@@ -2565,6 +2570,7 @@ export class HistoryCardState {
 
     wheelScrolled(event)
     {
+        if( this.widget ) return;
         // Zoom x time scale
         if( event.ctrlKey ) {
             event.preventDefault();
@@ -2929,6 +2935,15 @@ export class HistoryCardState {
         if( ( chipMin || chipStats || chipCompare ) && ( type == 'line' || type == 'bar' || type == 'timeline' ) ) {
             const key = `${this.id}:${entities.map(e => e.entity).join(',')}`;
             chart.minMax = createMinMax(this, chipMin, chipMax, key, () => chart.draw(), { chipStats, strip, chipCompare });
+        }
+        if( this.widget ) {
+            if( this.widget.show.extremas && ( type == 'line' || type == 'bar' ) ) {
+                chart.minMax = createMinMax(this, null, null, `widget:${gid}`, () => chart.draw());
+                chart.minMax.showMin = chart.minMax.showMax = true;
+            }
+            canvas.addEventListener('click', () => widgetTap(this));
+            if( this.widget.spark ) applySparkline(chart);
+            if( this.widget.show.pulse !== false ) setTimeout(() => startPulse(this, g), 0);
         }
         const chipHeat = this._this.querySelector(`#hhm-${gid}`);
         chipHeat?.addEventListener('click', () => toggleHeatmap(this, g, chipHeat));
@@ -3826,6 +3841,8 @@ class HistoryExplorerCard extends HTMLElement
         this.instance._this = this;
         this.instance._hass = hass;
 
+        if( this.instance.widget ) updateWidgetHeader(this.instance);
+
         this.instance.version = hass.config.version.split('.').map(Number);
 
         if( !this.instance.i18n.valid )
@@ -3869,6 +3886,7 @@ class HistoryExplorerCard extends HTMLElement
             this.instance = new HistoryCardState();
 
         this.instance._hass = hass;
+        this.instance.widget = config.hecWidget ?? null;
 
         // Language is needed early, the chips and the toolbar are generated with the card html
         setLanguage(hass.language ? hass.language : 'en-GB');
@@ -3988,8 +4006,9 @@ class HistoryExplorerCard extends HTMLElement
 
         // Header
         let html = `
-            ${this.instance.pconfig.modernStyle ? `<style>${CARD_STYLE}</style>` : ''}
-            <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}">
+            ${this.instance.pconfig.modernStyle ? `<style>${CARD_STYLE}${this.instance.widget ? WIDGET_STYLE : ''}</style>` : ''}
+            <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}"${this.instance.widget ? ` class="hec-widget${this.instance.widget.spark ? ' spark' : ''}"` : ''}>
+            ${this.instance.widget ? widgetHeaderHtml(this.instance) : ''}
             ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, optionStyle, inputStyle, invertZoom, 0)}
             <div id='graphlist' class='card-content' style='margin-top:${(this.instance.ui.stickyTools & 1) ? '0px' : '8px'};'>
         `;
@@ -4023,6 +4042,8 @@ class HistoryExplorerCard extends HTMLElement
 
         this.innerHTML = html;
 
+        this.querySelector('#hec-wg-head')?.addEventListener('click', () => widgetTap(this.instance));
+
         // Processing spinner (not added to DOM by default)
         this.instance.ui.spinOverlay = document.createElement('div');
         this.instance.ui.spinOverlay.style = 'position:fixed;display:block;width:100%;height:100%;top:0;left:0;right:0;bottom:0;background-color:rgba(0,0,0,0.5);z-index:2;backdrop-filter:blur(5px)';
@@ -4043,9 +4064,45 @@ class HistoryExplorerCard extends HTMLElement
 
 }
 
+// Compact graph for dashboards, built on the same engine
+class HistoryExplorerWidget extends HistoryExplorerCard
+{
+    setConfig(config)
+    {
+        if( !config?.entity && !config?.entities ) throw new Error('history-explorer-widget: add at least one entity (entity: or entities:)');
+        this.widgetConfig = config;
+        this.config = config;
+        this.configSet = true;
+    }
+
+    InitWithConfig(hass)
+    {
+        this.config = widgetToCardConfig(this.widgetConfig, hass);
+        super.InitWithConfig(hass);
+    }
+
+    getCardSize()
+    {
+        return 3;
+    }
+
+    getGridOptions()
+    {
+        return { columns: 12, min_columns: 3 };
+    }
+
+    static getStubConfig(hass)
+    {
+        const id = Object.keys(hass?.states ?? {}).find(e => hass.states[e].attributes?.state_class === 'measurement') ?? 'sensor.example';
+        return { entity: id, range: '24h' };
+    }
+}
+
 console.info(`%c HISTORY-EXPLORER-CARD %c Version ${Version}`, "color:white;background:blue;font-weight:bold", "color:black;background:white;font-weight:bold");
 
 customElements.define('history-explorer-card', HistoryExplorerCard);
+customElements.define('history-explorer-widget', HistoryExplorerWidget);
 
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'history-explorer-card', name: 'History Explorer Card', preview: false, description: 'An interactive history viewer card'});
+window.customCards.push({ type: 'history-explorer-widget', name: 'History Explorer Widget', preview: true, description: 'A compact history graph with the current value and its change, tap to explore'});

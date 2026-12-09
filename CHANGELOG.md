@@ -3,6 +3,12 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.63] - 2026-12-09
+### Added
+- **History Explorer Widget** (`type: custom:history-explorer-widget`): a compact, fixed graph to keep on a dashboard, built on the same engine. No toolbar, no search, no panning. The header shows the current value and the change over the window (for meters, the consumption in the window). Tap opens the more info dialog, where the full explorer is. Works in sections dashboards and shows up in the card picker.
+- Widget options: `range`, `graph`, `height`, `style: sparkline` (no axes), `show: header / extremas / axis / legend / pulse`, `thresholds`, `bands`, `interval`, `tap_action`.
+- Pulsing dot on the latest value of line widgets (off with `show: pulse: false` or the system "reduce motion" setting).
+
 ## [v1.0.62] - 2026-12-09
 ### Changed
 - Heat map: multi-colour scales instead of shades of the graph colour. Measurements use a blue → green → yellow → red scale, consumption a light yellow → dark red scale. The colour range goes from the 2nd to the 98th percentile, so a single spike no longer makes all other hours look the same. Own colours with `heatmap: colors: [...]`.
