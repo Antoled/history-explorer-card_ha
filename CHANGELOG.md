@@ -3,6 +3,12 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.64] - 2026-12-09
+### Added
+- Widget **navigator** (`show: navigator: true`): a slider under the graph with an overview of the whole `range` from the long term statistics. Drag the highlighted window to move through time, drag its handles to zoom, tap the overview to jump. `window:` sets the initial window (default 24 hours). The widget keeps following live data while the window touches the right edge.
+### Changed
+- Widget look: bigger current value in the colour of its line with a smaller unit, change shown in a pill (▲ 20 W), coloured dots for several entities, rounded bars with a vertical gradient, dashed horizontal grid and no vertical grid.
+
 ## [v1.0.63] - 2026-12-09
 ### Added
 - **History Explorer Widget** (`type: custom:history-explorer-widget`): a compact, fixed graph to keep on a dashboard, built on the same engine. No toolbar, no search, no panning. The header shows the current value and the change over the window (for meters, the consumption in the window). Tap opens the more info dialog, where the full explorer is. Works in sections dashboards and shows up in the card picker.

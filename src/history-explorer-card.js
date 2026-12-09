@@ -14,7 +14,7 @@ import { overlay_plugin } from "./history-chart-overlay.js";
 import { parseEventsConfig, updateEvents } from "./history-events.js";
 import { toggleHeatmap, updateHeatmap } from "./history-heatmap.js";
 import { buildPricing } from "./history-stats.js";
-import { widgetToCardConfig, widgetHeaderHtml, updateWidgetHeader, widgetTap, WIDGET_STYLE, applySparkline, startPulse } from "./history-widget.js";
+import { widgetToCardConfig, widgetHeaderHtml, updateWidgetHeader, widgetTap, WIDGET_STYLE, applySparkline, applyWidgetLook, startPulse, startNavigator } from "./history-widget.js";
 import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, modernStateColors, modernStateColorsDark, defaultColors, parseColor, parseColorRange } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
@@ -23,7 +23,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.63';
+const Version = '1.0.64';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1588,7 +1588,7 @@ export class HistoryCardState {
         if( this.compare?.mode ) updateCompare(this);
         if( this.events ) updateEvents(this);
         for( const g of this.graphs ) if( g.heat?.on ) updateHeatmap(this, g);
-        if( this.widget ) { updateWidgetHeader(this); for( const g of this.graphs ) g.pulse?.redraw?.(); }
+        if( this.widget ) { updateWidgetHeader(this); for( const g of this.graphs ) { g.pulse?.redraw?.(); g.nav?.redraw?.(); } }
     }
 
 
@@ -2942,7 +2942,8 @@ export class HistoryCardState {
                 chart.minMax.showMin = chart.minMax.showMax = true;
             }
             canvas.addEventListener('click', () => widgetTap(this));
-            if( this.widget.spark ) applySparkline(chart);
+            if( this.widget.spark ) applySparkline(chart); else applyWidgetLook(chart, type);
+            if( this.widget.nav ) setTimeout(() => startNavigator(this, g), 0);
             if( this.widget.show.pulse !== false ) setTimeout(() => startPulse(this, g), 0);
         }
         const chipHeat = this._this.querySelector(`#hhm-${gid}`);

@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.64**: new widget look (big value in the line colour, change in a pill, rounded gradient bars, dashed grid) and a **navigator** under the widget graph: drag or resize the window over the overview of the whole range to zoom.
 - **New in 1.0.63**: **History Explorer Widget**, a compact graph with the current value and its change, to keep on your dashboards. Tap it to open the full explorer.
 - **New in 1.0.60**: on/off statistics for timelines (time on, activations, average and longest), **energy cost**, **threshold lines and coloured bands** (with time above the threshold), an **hour × day heat map**, **automations, scripts and scenes as markers** on the graphs, **quick ranges** (Today, Yesterday, This week, This month), **pinch to zoom** and **tap to read the values** on phones.
 
@@ -279,7 +280,9 @@ touch:
 
 ### 7. Dashboard widget
 
-`custom:history-explorer-widget` is a compact graph to keep on a dashboard, next to your other cards. It has no toolbar and doesn't pan: it always shows the last hours (24 by default) and updates live. The header shows the current value and how much it changed in the window; for meters (bar graphs) it shows the consumption in the window, with the meter reading below. **Tap it to open the more info dialog**, where the full explorer is (with the history info panel enabled).
+`custom:history-explorer-widget` is a compact graph to keep on a dashboard, next to your other cards. It has no toolbar and doesn't pan: it always shows the last hours (24 by default) and updates live. The header shows the current value in the colour of its line and how much it changed in the window; for meters (bar graphs) it shows the consumption in the window, with the meter reading below. Bars are rounded with a soft gradient.
+
+With `show: navigator: true` a slider appears under the graph: it shows the whole `range` as a small overview line, and the graph shows only the highlighted window (24 hours by default, `window:` to change it). Drag the window to move through time, drag its handles to zoom, or tap the overview to jump there. **Tap it to open the more info dialog**, where the full explorer is (with the history info panel enabled).
 
 ![Widgets](https://raw.githubusercontent.com/Antoled/history-explorer-card_ha/main/images/screenshots/widgets-light.png)
 
@@ -288,6 +291,7 @@ type: custom:history-explorer-widget
 entity: sensor.house_power        # or entities: [ ... ] for several lines / timeline rows
 title: House power                # default: the friendly name
 range: 24h                        # 30m, 6h, 24h, 7d, 1w, 1o (month)... or hours_to_show: 24
+window: 24h                       # with the navigator: the part of the range shown in the graph
 graph: line                       # line, bar or timeline (default: chosen from the entity)
 height: 150
 style: sparkline                  # optional: no axes and no grid, 70 px high
@@ -298,6 +302,7 @@ show:
   axis: true                      # time labels
   legend: false
   pulse: true                     # pulsing dot on the latest value
+  navigator: false                # slider with an overview of the whole range (line and bar graphs)
 thresholds:                       # same options as the card
   - value: 3000
     label: 3 kW
