@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.65**: bigger graph in the more info dialog (it grows with the screen height) and an **Appearance** button (palette) to choose the graph height, line style, thickness, fill and colour, saved on each device.
 - **New in 1.0.64**: new widget look (big value in the line colour, change in a pill, rounded gradient bars, dashed grid) and a **navigator** under the widget graph: drag or resize the window over the overview of the whole range to zoom.
 - **New in 1.0.63**: **History Explorer Widget**, a compact graph with the current value and its change, to keep on your dashboards. Tap it to open the full explorer.
 - **New in 1.0.60**: on/off statistics for timelines (time on, activations, average and longest), **energy cost**, **threshold lines and coloured bands** (with time above the threshold), an **hour × day heat map**, **automations, scripts and scenes as markers** on the graphs, **quick ranges** (Today, Yesterday, This week, This month), **pinch to zoom** and **tap to read the values** on phones.
@@ -155,7 +156,7 @@ The dialog uses its own settings, taken from the `infoPanel` block of the card y
 type: custom:history-explorer-card
 infoPanel:
   defaultTimeRange: 48        # hours shown when the dialog opens
-  lineGraphHeight: 250
+  lineGraphHeight: 250         # fixed height; leave it out to let the graph grow with the screen
   uiLayout:
     toolbar: show             # 'hide' removes the toolbar
   minMax:
@@ -165,6 +166,8 @@ infoPanel:
     binary_sensor: true       # a whole domain
     battery: true             # a device class
 ```
+
+**Appearance.** The palette button next to the chips opens a small menu to change how the graph looks, without editing YAML: height (S, M, L, XL or Auto, which grows with the screen), line style (curved, straight, steps), thickness, fill under the line and colour. The choices are saved on each device, the colour for each entity; **Reset** goes back to the defaults.
 
 ### 4. Max / Min chips and style options
 

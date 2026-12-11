@@ -3,6 +3,12 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.65] - 2026-12-11
+### Added
+- More info dialog: **Appearance** button (palette icon next to the heat map button). It sets the graph height (S, M, L, XL or Auto), the line style (curved, straight, steps), the line thickness, the fill under the line and the colour of the entity. The choices are saved on the device; the colour is saved per entity. "Reset" goes back to the defaults.
+### Changed
+- More info dialog: the graph is bigger by default. With "Auto" (the default when `lineGraphHeight` is not set) its height follows the screen height, up to 640 px on phones and 460 px on computers.
+
 ## [v1.0.64] - 2026-12-09
 ### Added
 - Widget **navigator** (`show: navigator: true`): a slider under the graph with an overview of the whole `range` from the long term statistics. Drag the highlighted window to move through time, drag its handles to zoom, tap the overview to jump. `window:` sets the initial window (default 24 hours). The widget keeps following live data while the window touches the right edge.

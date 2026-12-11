@@ -8,6 +8,7 @@ import { buildPricing } from "./history-stats.js";
 import { parseEventsConfig } from "./history-events.js";
 import { toggleHeatmap } from "./history-heatmap.js";
 import { setLanguage, i18n } from "./languages.js";
+import { LOOK_STYLE, readLook, lookHeight, applyLook, toggleLookMenu } from "./history-panel-look.js";
 
 // --------------------------------------------------------------------------------------
 // Clone of lit html(), don't want to pull in the entire framework
@@ -41,8 +42,9 @@ const ICON_LOCK  = ICONS.lock;
 
 const svgIcon = (d) => html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="${d}"></path></svg>`;
 
-const PANEL_STYLE = SHARED_STYLE + `
+const PANEL_STYLE = SHARED_STYLE + LOOK_STYLE + `
     .hec-panel {
+        position: relative;
         margin-bottom: 16px;
         padding-inline: var(--ha-space-6, 0px);
         font-family: var(--ha-font-family-body, Roboto, sans-serif);
@@ -165,7 +167,14 @@ function hecHookInfoPanel()
                 entities[0].lineMode = entityOptions?.lineMode ?? 'lines';
             }
 
+            applyLook(readLook(), entities[0], type);
+
         }
+
+        // Graph height: chosen in the appearance menu, from the config, or filling the free space
+        const gh = lookHeight(readLook(), hec_panel.config, isMobile);
+        instance.pconfig.lineGraphHeight = gh;
+        instance.pconfig.barGraphHeight = gh - 24;
 
         const graphs = { 'type': type, 'entities': entities, 'options':entityOptions };
 
@@ -298,12 +307,28 @@ function hecHookInfoPanel()
 
             instance.today(false);
 
+            this.shadowRoot.querySelector('#hec-look')?.addEventListener('click', (ev) => {
+                const g0 = instance.graphs?.[0];
+                toggleLookMenu(this.shadowRoot.querySelector('#maincard'), ev.currentTarget, this.entityId, g0?.type, () => this._applyLook(instance));
+            });
+
             let ro = new ResizeObserver(entries => { 
                 for( let g of instance.graphs ) g.chart.resize(undefined, g.graphHeight);
                 instance.setStepSize(true);
             });
             ro.observe(this);
     };
+
+    // Rebuild the graph with the new appearance settings
+    __fn.prototype._applyLook = function(instance)
+    {
+        const g0 = instance.graphs?.[0];
+        if( g0?.heat?.on ) toggleHeatmap(instance, g0, this.shadowRoot.querySelector('#hec-heat'));
+        this._setupMinMax(instance);
+        this._setEntityOptions(instance);
+        for( let g of instance.graphs ) g.chart.resize(undefined, g.graphHeight);
+        instance.updateHistoryWithClearCache();
+    }
 
     __fn.prototype._setupMinMax = function(instance)
     {
@@ -413,9 +438,10 @@ function hecHookInfoPanel()
 
     function calcGraphHeight(type)
     {
+        const h = lookHeight(readLook(), hec_panel?.config, isMobile);
         switch( type ) {
-            case 'line': return hec_panel?.config?.lineGraphHeight ?? 250;
-            case 'bar': return (hec_panel?.config?.barGraphHeight ?? 150) + 24;
+            case 'line': return h;
+            case 'bar': return h;
             default: return 90;
         }
     }
@@ -536,10 +562,15 @@ function hecHookInfoPanel()
                             <option value="4">${i18n('ui.interval.rawline')}</option>
                         </select>`;
 
+        const chipLook = numeric ? html`
+                <button id="hec-look" class="hec-chip hec-look-chip" aria-haspopup="dialog" aria-expanded="false" aria-label="${i18n('ui.tools.look')}" title="${i18n('ui.tools.look')}">
+                    <span class="hec-chip-icon">${svgIcon(ICONS.palette)}</span>
+                </button>` : '';
+
         const hasChips = minmax || stats || compare || heat;
 
         const chips = hasChips ? html`
-            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${chipHeat}${intervalSel}</div>
+            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${chipHeat}${chipLook}${intervalSel}</div>
             ${stats ? html`<div id="hec-strip" class="hec-stats-strip" hidden></div>` : ''}` : '';
 
         return html`

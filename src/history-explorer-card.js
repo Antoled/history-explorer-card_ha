@@ -23,7 +23,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.64';
+const Version = '1.0.65';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -2912,7 +2912,7 @@ export class HistoryCardState {
                 "domain": this.getDomainForEntity(d.entity),
                 "device_class": this.getDeviceClass(d.entity),
                 "hidden": d.hidden,
-                "gradientFill": type == 'line' && defaultColors.some(c => c.fill === d.fill),
+                "gradientFill": type == 'line' && ( d.gradient ?? defaultColors.some(c => c.fill === d.fill) ),
                 "entity_id" : d.entity
             });
         }

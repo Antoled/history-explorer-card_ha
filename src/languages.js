@@ -81,6 +81,19 @@ const lang_en =
             "heatmap_mean" : "hourly mean",
             "heatmap_sum" : "per hour",
             "no_data" : "No data",
+            "look" : "Appearance",
+            "look_height" : "Height",
+            "look_auto" : "Auto",
+            "look_line" : "Line",
+            "look_curves" : "Curved",
+            "look_lines" : "Straight",
+            "look_stepped" : "Steps",
+            "look_width" : "Thickness",
+            "look_fill" : "Fill",
+            "look_on" : "On",
+            "look_off" : "Off",
+            "look_color" : "Colour",
+            "look_reset" : "Reset",
             "events" : "events"
         }
     }
@@ -169,6 +182,19 @@ const lang_it =
             "heatmap_mean" : "media oraria",
             "heatmap_sum" : "per ora",
             "no_data" : "Nessun dato",
+            "look" : "Aspetto",
+            "look_height" : "Altezza",
+            "look_auto" : "Auto",
+            "look_line" : "Linea",
+            "look_curves" : "Curva",
+            "look_lines" : "Retta",
+            "look_stepped" : "Gradini",
+            "look_width" : "Spessore",
+            "look_fill" : "Riempimento",
+            "look_on" : "Sì",
+            "look_off" : "No",
+            "look_color" : "Colore",
+            "look_reset" : "Ripristina",
             "events" : "eventi"
         }
     }
