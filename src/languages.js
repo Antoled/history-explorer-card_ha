@@ -661,3 +661,8 @@ export function i18n(t, a0)
 }
 
 
+
+export function getLanguage()
+{
+    return language;
+}

@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.66**: **Settings in the more info dialog**: every option of the dialog can now be set from the dialog itself, without YAML (graph, time range, tools, energy cost, hidden entities), and changed again at any time.
 - **New in 1.0.65**: bigger graph in the more info dialog (it grows with the screen height) and an **Appearance** button (palette) to choose the graph height, line style, thickness, fill and colour, saved on each device.
 - **New in 1.0.64**: new widget look (big value in the line colour, change in a pill, rounded gradient bars, dashed grid) and a **navigator** under the widget graph: drag or resize the window over the overview of the whole range to zoom.
 - **New in 1.0.63**: **History Explorer Widget**, a compact graph with the current value and its change, to keep on your dashboards. Tap it to open the full explorer.
@@ -167,7 +168,17 @@ infoPanel:
     battery: true             # a device class
 ```
 
-**Appearance.** The palette button next to the chips opens a small menu to change how the graph looks, without editing YAML: height (S, M, L, XL or Auto, which grows with the screen), line style (curved, straight, steps), thickness, fill under the line and colour. The choices are saved on each device, the colour for each entity; **Reset** goes back to the defaults.
+**Settings without YAML.** The settings button (sliders icon, after the other buttons) opens the settings of the dialog. Every change applies at once and can be changed again at any time:
+
+| Tab | What you can set |
+| --- | --- |
+| Graph | height (S, M, L, XL, or Auto: grows with the screen), line style, thickness, fill, colour of the entity, theme, decimals, fit the scale, time labels, animations, gaps when unavailable |
+| Time | range when opening, quick ranges, live updates, toolbar, swapped zoom buttons, interval selector, pinch to zoom, tap to read values |
+| Tools | Max / Min, Statistics, Compare (and its colour), Heat map, automations and scripts as events |
+| Cost | currency and price of electricity, gas and water (a number or a price sensor) |
+| Hide | use the standard Home Assistant graph for this entity, its domain or its device class; show hidden ones again |
+
+The choices are saved on the device (each phone and browser keeps its own) and are applied over the `infoPanel` YAML, which stays as the starting point. **Reset all** goes back to the YAML; **Copy YAML** copies the resulting `infoPanel` block, to put it in the card and use the same settings everywhere.
 
 ### 4. Max / Min chips and style options
 

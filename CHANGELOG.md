@@ -3,6 +3,13 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.66] - 2026-12-12
+### Added
+- **Settings in the more info dialog** (sliders button): all the options of the dialog can be set from the dialog, in five tabs: Graph, Time, Tools, Cost and Hide. Changes apply at once, are saved on the device on top of the `infoPanel` YAML and can be changed again at any time. "Reset all" goes back to the YAML, "Copy YAML" copies the resulting `infoPanel` block.
+- Hide entities, domains or device classes from the dialog (they show the standard Home Assistant graph) and show them again from any other entity.
+### Changed
+- The appearance options of 1.0.65 moved into the Graph tab of the settings. The settings button is always shown, so the other buttons can all be switched off.
+
 ## [v1.0.65] - 2026-12-11
 ### Added
 - More info dialog: **Appearance** button (palette icon next to the heat map button). It sets the graph height (S, M, L, XL or Auto), the line style (curved, straight, steps), the line thickness, the fill under the line and the colour of the entity. The choices are saved on the device; the colour is saved per entity. "Reset" goes back to the defaults.

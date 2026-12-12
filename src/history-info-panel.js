@@ -8,7 +8,8 @@ import { buildPricing } from "./history-stats.js";
 import { parseEventsConfig } from "./history-events.js";
 import { toggleHeatmap } from "./history-heatmap.js";
 import { setLanguage, i18n } from "./languages.js";
-import { LOOK_STYLE, readLook, lookHeight, applyLook, toggleLookMenu } from "./history-panel-look.js";
+import { readLook, lookHeight, applyLook } from "./history-panel-look.js";
+import { SETTINGS_STYLE, settingsState, toggleSettings, effectiveConfig } from "./history-panel-settings.js";
 
 // --------------------------------------------------------------------------------------
 // Clone of lit html(), don't want to pull in the entire framework
@@ -42,7 +43,7 @@ const ICON_LOCK  = ICONS.lock;
 
 const svgIcon = (d) => html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="${d}"></path></svg>`;
 
-const PANEL_STYLE = SHARED_STYLE + LOOK_STYLE + `
+const PANEL_STYLE = SHARED_STYLE + SETTINGS_STYLE + `
     .hec-panel {
         position: relative;
         margin-bottom: 16px;
@@ -307,17 +308,55 @@ function hecHookInfoPanel()
 
             instance.today(false);
 
-            this.shadowRoot.querySelector('#hec-look')?.addEventListener('click', (ev) => {
-                const g0 = instance.graphs?.[0];
-                toggleLookMenu(this.shadowRoot.querySelector('#maincard'), ev.currentTarget, this.entityId, g0?.type, () => this._applyLook(instance));
-            });
+            const setBtn = this.shadowRoot.querySelector('#hec-set');
+            setBtn?.addEventListener('click', () => toggleSettings(this._settingsCtx(instance)));
+            if( Date.now() - settingsState.reopen < 4000 && setBtn ) toggleSettings(this._settingsCtx(instance), true);
+            settingsState.reopen = 0;
 
             let ro = new ResizeObserver(entries => { 
                 for( let g of instance.graphs ) g.chart.resize(undefined, g.graphHeight);
                 instance.setStepSize(true);
             });
             ro.observe(this);
+            instance.hecRo = ro;
     };
+
+    // Everything the settings box needs: where to go, current entity, and how to apply changes
+    __fn.prototype._settingsCtx = function(instance)
+    {
+        const root = this.shadowRoot;
+        return {
+            host: root.querySelector('#maincard'),
+            before: root.querySelector('#graphlist'),
+            button: root.querySelector('#hec-set'),
+            yaml: hec_panel.yaml,
+            hass: this.hass,
+            entityId: this.entityId,
+            type: instance.graphs?.[0]?.type,
+            onLook: () => this._applyLook(instance),
+            onConfig: () => this._hecRebuild()
+        };
+    }
+
+    // Rebuild the whole panel with the new settings: render an empty template once so
+    // that lit creates fresh elements, then the panel is created again from scratch
+    __fn.prototype._hecRebuild = function()
+    {
+        const inst = this.hec_instance;
+        if( inst ) {
+            const g0 = inst.graphs?.[0];
+            if( g0?.heat?.on ) toggleHeatmap(inst, g0, this.shadowRoot.querySelector('#hec-heat'));
+            inst.hecRo?.disconnect();
+            clearTimeout(inst.tid);
+            if( inst.events ) clearTimeout(inst.events.tid);
+            inst.databaseCallback = null;
+            for( const g of inst.graphs ?? [] ) { try { g.chart.destroy(); } catch( e ) {} }
+            inst.graphs = [];
+        }
+        this.hec_instance = null;
+        this._hecBlank = true;
+        this.requestUpdate();
+    }
 
     // Rebuild the graph with the new appearance settings
     __fn.prototype._applyLook = function(instance)
@@ -387,6 +426,11 @@ function hecHookInfoPanel()
 
     __fn.prototype._hec_updated = function(changedProps) 
     {
+        if( this._hecBlank ) {
+            this._hecBlank = false;
+            this.requestUpdate();
+            return;
+        }
 
         if( !this.hec_instance ) {
 
@@ -448,6 +492,8 @@ function hecHookInfoPanel()
 
     __fn.prototype._hec_render = function() 
     {
+        if( this._hecBlank ) return html`<div class="hec-panel hec-rebuild"></div>`;
+
         if( !this.hec_instance ) 
             readLocalConfig();
 
@@ -562,16 +608,18 @@ function hecHookInfoPanel()
                             <option value="4">${i18n('ui.interval.rawline')}</option>
                         </select>`;
 
-        const chipLook = numeric ? html`
-                <button id="hec-look" class="hec-chip hec-look-chip" aria-haspopup="dialog" aria-expanded="false" aria-label="${i18n('ui.tools.look')}" title="${i18n('ui.tools.look')}">
-                    <span class="hec-chip-icon">${svgIcon(ICONS.palette)}</span>
-                </button>` : '';
+        const setLabel = ( i18n('ui.tools.look') === 'Aspetto' ) ? 'Impostazioni' : 'Settings';
+        const chipSet = html`
+                <button id="hec-set" class="hec-chip hec-set-chip" aria-expanded="false" aria-label="${setLabel}" title="${setLabel}">
+                    <span class="hec-chip-icon">${svgIcon(ICONS.tune)}</span>
+                </button>`;
 
-        const hasChips = minmax || stats || compare || heat;
+        // The settings button is always there, so all the other buttons can be switched off
+        const hasChips = true;
 
-        const chips = hasChips ? html`
-            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${chipHeat}${chipLook}${intervalSel}</div>
-            ${stats ? html`<div id="hec-strip" class="hec-stats-strip" hidden></div>` : ''}` : '';
+        const chips = html`
+            <div class="hec-chips">${chipMinMax}${chipStats}${chipCompare}${chipHeat}${chipSet}${intervalSel}</div>
+            ${stats ? html`<div id="hec-strip" class="hec-stats-strip" hidden></div>` : ''}`;
 
         return html`
             <div id="maincard" class="hec-panel" style="display:${(hec_panel.show === false) ? 'none' : 'block'}">
@@ -593,8 +641,8 @@ function hecHookInfoPanel()
     function readLocalConfig()
     {
         let data = JSON.parse(window.localStorage.getItem('history-explorer-info-panel'));
-        if( data )
-            hec_panel.config = data.config;
+        hec_panel.yaml = data?.config ?? {};
+        hec_panel.config = effectiveConfig(hec_panel.yaml);
     }
 
     if( infoPanelEnabled ) {
