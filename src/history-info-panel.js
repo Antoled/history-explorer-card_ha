@@ -310,7 +310,7 @@ function hecHookInfoPanel()
 
             const setBtn = this.shadowRoot.querySelector('#hec-set');
             setBtn?.addEventListener('click', () => toggleSettings(this._settingsCtx(instance)));
-            if( Date.now() - settingsState.reopen < 4000 && setBtn ) toggleSettings(this._settingsCtx(instance), true);
+            if( Date.now() - settingsState.reopen < 4000 && settingsState.reopenKey === 'history-explorer-panel-settings' && setBtn ) toggleSettings(this._settingsCtx(instance), true);
             settingsState.reopen = 0;
 
             let ro = new ResizeObserver(entries => { 

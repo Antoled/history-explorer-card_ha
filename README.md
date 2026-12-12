@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.67**: the **settings button** is now also on the dashboard card (sliders icon in the toolbar): title, graph heights, line style, theme, toolbar and search position, time range, tools and energy cost, without YAML.
 - **New in 1.0.66**: **Settings in the more info dialog**: every option of the dialog can now be set from the dialog itself, without YAML (graph, time range, tools, energy cost, hidden entities), and changed again at any time.
 - **New in 1.0.65**: bigger graph in the more info dialog (it grows with the screen height) and an **Appearance** button (palette) to choose the graph height, line style, thickness, fill and colour, saved on each device.
 - **New in 1.0.64**: new widget look (big value in the line colour, change in a pill, rounded gradient bars, dashed grid) and a **navigator** under the widget graph: drag or resize the window over the overview of the whole range to zoom.
@@ -177,6 +178,8 @@ infoPanel:
 | Tools | Max / Min, Statistics, Compare (and its colour), Heat map, automations and scripts as events |
 | Cost | currency and price of electricity, gas and water (a number or a price sensor) |
 | Hide | use the standard Home Assistant graph for this entity, its domain or its device class; show hidden ones again |
+
+The dashboard card has the same button in its toolbar (sliders icon, next to the zoom). There the Graph tab also sets the card title, the height of line and bar graphs, the legend and the names next to timelines, and the Time tab the position of the toolbar and of the entity search. Each card keeps its own settings (per `cardName`); **Copy YAML** copies the whole card configuration.
 
 The choices are saved on the device (each phone and browser keeps its own) and are applied over the `infoPanel` YAML, which stays as the starting point. **Reset all** goes back to the YAML; **Copy YAML** copies the resulting `infoPanel` block, to put it in the card and use the same settings everywhere.
 

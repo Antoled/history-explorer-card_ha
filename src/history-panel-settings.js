@@ -29,7 +29,9 @@ const TEXT = {
         ex_entity: 'This entity', ex_domain: 'All %1 entities', ex_class: 'All %1 sensors', ex_list: 'Hidden', ex_none: 'Nothing hidden',
         ex_remove: 'Show again',
         reset: 'Reset all', copy: 'Copy YAML', copied: 'Copied', reopen: 'Close and reopen the dialog to see the standard graph.',
-        saved: 'Saved on this device'
+        saved: 'Saved on this device',
+        card_title: 'Title', show_title: 'Show the title', line_height: 'Height of line graphs', bar_height: 'Height of bar graphs',
+        legend: 'Legend', labels: 'Names next to timelines', toolbar_pos: 'Toolbar', selector: 'Entity search', top: 'Top', bottom: 'Bottom', both: 'Both', hidden: 'Hidden'
     },
     it: {
         title: 'Impostazioni', close: 'Chiudi',
@@ -49,7 +51,9 @@ const TEXT = {
         ex_entity: 'Questa entità', ex_domain: 'Tutte le entità %1', ex_class: 'Tutti i sensori %1', ex_list: 'Escluse', ex_none: 'Nessuna esclusione',
         ex_remove: 'Mostra di nuovo',
         reset: 'Ripristina tutto', copy: 'Copia YAML', copied: 'Copiato', reopen: 'Chiudi e riapri la finestra per vedere il grafico standard.',
-        saved: 'Salvato su questo dispositivo'
+        saved: 'Salvato su questo dispositivo',
+        card_title: 'Titolo', show_title: 'Mostra il titolo', line_height: 'Altezza dei grafici a linee', bar_height: 'Altezza dei grafici a barre',
+        legend: 'Legenda', labels: 'Nomi accanto alle timeline', toolbar_pos: 'Barra degli strumenti', selector: 'Ricerca entità', top: 'Sopra', bottom: 'Sotto', both: 'Entrambe', hidden: 'Nascosta'
     }
 };
 
@@ -60,14 +64,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // Storage and merge
 // --------------------------------------------------------------------------------------
 
-export function readSettings()
+export function readSettings(key = KEY)
 {
-    try { return JSON.parse(window.localStorage.getItem(KEY)) ?? {}; } catch( e ) { return {}; }
+    try { return JSON.parse(window.localStorage.getItem(key)) ?? {}; } catch( e ) { return {}; }
 }
 
-function saveSettings(s)
+function saveSettings(s, key = KEY)
 {
-    try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch( e ) {}
+    try { window.localStorage.setItem(key, JSON.stringify(s)); } catch( e ) {}
 }
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
@@ -81,9 +85,9 @@ function merge(a, b)
 }
 
 // The YAML config of the card with the choices made in the dialog on top
-export function effectiveConfig(yaml)
+export function effectiveConfig(yaml, key = KEY)
 {
-    return merge(yaml ?? {}, readSettings());
+    return merge(yaml ?? {}, readSettings(key));
 }
 
 function getPath(o, path)
@@ -122,8 +126,16 @@ function toYaml(o, ind = '')
     return s;
 }
 
-function exportYaml(yaml)
+// Storage key of the settings of a dashboard card
+export const cardSettingsKey = (cardName) => `history-explorer-card-settings:${cardName ?? 'default'}`;
+
+function exportYaml(yaml, ctx)
 {
+    if( ctx?.mode === 'card' ) {
+        const cfg = effectiveConfig(yaml, ctx.key);
+        delete cfg.type;
+        return 'type: custom:history-explorer-card\n' + toYaml(cfg);
+    }
     const cfg = effectiveConfig(yaml);
     const look = readLook();
     if( look.height && look.height !== 'auto' ) cfg.lineGraphHeight = { s: 180, m: 250, l: 360, xl: 480 }[look.height];
@@ -146,6 +158,7 @@ export const SETTINGS_STYLE = `
         border: 1px solid var(--divider-color, rgba(127,127,127,0.22));
         color: var(--primary-text-color); font-size: 14px;
     }
+    ha-card > .hec-set { width: calc(100% - 32px); max-width: 680px; margin: 4px auto 14px auto; box-sizing: border-box; }
     .hec-set-head { display: flex; align-items: center; gap: 8px; padding: 10px 8px 0 16px; }
     .hec-set-head div { flex: 1 1 auto; display: flex; flex-direction: column; }
     .hec-set-head b { font-size: 15px; font-weight: 600; }
@@ -181,6 +194,7 @@ export const SETTINGS_STYLE = `
     .hec-in { flex: 0 0 140px; width: 140px; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 14px;
         border: 1px solid var(--divider-color, rgba(127,127,127,0.35)); background: var(--card-background-color, transparent); color: inherit; }
     .hec-in.short { flex-basis: 80px; width: 80px; }
+    .hec-in.wide { flex: 1 1 auto; width: 100%; }
     .hec-dots { display: flex; flex-wrap: wrap; gap: 8px; }
     .hec-dots button { width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer; border: none; }
     .hec-dots button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card-background-color, #fff), 0 0 0 4px var(--primary-text-color); }
@@ -234,14 +248,43 @@ function dots(set, cur, colors)
 
 function renderSettings(box, ctx)
 {
-    const cfg = effectiveConfig(ctx.yaml);
+    const card = ( ctx.mode === 'card' );
+    const cfg = effectiveConfig(ctx.yaml, ctx.key);
     const look = readLook();
     const g = (p, d) => getPath(cfg, p) ?? d;
-    const numeric = ( ctx.type === 'line' || ctx.type === 'bar' );
+    const numeric = card || ( ctx.type === 'line' || ctx.type === 'bar' );
+    if( card && settingsState.tab === 'exclude' ) settingsState.tab = 'graph';
     const tab = settingsState.tab;
 
     let body = '';
-    if( tab === 'graph' ) {
+    if( tab === 'graph' && card ) {
+        body += row(t('card_title'), `<input class="hec-in wide" data-set="cfg:header" data-kind="text" placeholder="History explorer" value="${esc(g('header', '') === 'hide' ? '' : g('header', ''))}" aria-label="${esc(t('card_title'))}">`, { col: true });
+        body += row(t('show_title'), sw('cfg:header', g('header', '') !== 'hide', t('show_title')));
+        body += row(t('line_height'), seg('cfg:lineGraphHeight', [[150, 'S'], [250, 'M'], [350, 'L'], [450, 'XL']], Number(g('lineGraphHeight', 250))), { col: true });
+        body += row(t('bar_height'), seg('cfg:barGraphHeight', [[100, 'S'], [150, 'M'], [220, 'L'], [300, 'XL']], Number(g('barGraphHeight', 150))), { col: true });
+        body += row(t('line'), seg('cfg:lineMode', [['curves', t('curves')], ['lines', t('lines')], ['stepped', t('stepped')]], g('lineMode', 'curves')), { col: true });
+        body += row(t('width'), seg('cfg:lineWidth', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], Number(g('lineWidth', 2))));
+        body += row(t('theme'), seg('cfg:uimode', [['auto', t('auto')], ['light', t('light')], ['dark', t('dark')]], g('uimode', 'auto')));
+        body += row(t('decimals'), seg('cfg:rounding', [[0, '0'], [1, '1'], [2, '2'], [3, '3']], Number(g('rounding', 2))));
+        body += row(t('fit'), sw('cfg:autoFitY', g('autoFitY', true) !== false, t('fit')));
+        body += row(t('ticks'), seg('cfg:timeTicks.density', [['low', t('low')], ['medium', t('medium')], ['high', t('high')]], g('timeTicks.density', 'high')), { col: true });
+        body += row(t('legend'), sw('cfg:legendVisible', g('legendVisible', true) !== false, t('legend')));
+        body += row(t('labels'), sw('cfg:labelsVisible', g('labelsVisible', true) !== false, t('labels')));
+        body += row(t('animations'), sw('cfg:animations', g('animations', true) !== false, t('animations')));
+        body += row(t('unavailable'), sw('cfg:showUnavailable', g('showUnavailable', false) === true, t('unavailable')));
+    }
+    else if( tab === 'time' && card ) {
+        body += row(t('range'), seg('cfg:defaultTimeRange', [['6h', '6 h'], ['12h', '12 h'], ['24h', '1 g'], ['48h', '2 g'], ['7d', '7 g'], ['30d', '30 g']], normRange(g('defaultTimeRange', '24'))), { col: true });
+        body += row(t('toolbar_pos'), seg('cfg:uiLayout.toolbar', [['top', t('top')], ['bottom', t('bottom')], ['both', t('both')]], ['top', 'bottom', 'both'].includes(g('uiLayout.toolbar', 'top')) ? g('uiLayout.toolbar', 'top') : 'top'), { col: true });
+        body += row(t('selector'), seg('cfg:uiLayout.selector', [['top', t('top')], ['bottom', t('bottom')], ['hide', t('hidden')]], g('uiLayout.selector', 'bottom')), { col: true });
+        body += row(t('quick'), sw('cfg:quickRanges', g('quickRanges', true) !== false, t('quick')));
+        body += row(t('refresh'), sw('cfg:refresh.automatic', g('refresh.automatic', false) === true, t('refresh')));
+        body += row(t('invert'), sw('cfg:uiLayout.invertZoom', g('uiLayout.invertZoom', false) === true, t('invert')));
+        body += row(t('interval'), sw('cfg:uiLayout.interval', g('uiLayout.interval', 'show') !== 'hide', t('interval')));
+        body += row(t('pinch'), sw('cfg:touch.pinchZoom', g('touch.pinchZoom', true) !== false, t('pinch')));
+        body += row(t('tap'), sw('cfg:touch.tapValues', g('touch.tapValues', true) !== false, t('tap')));
+    }
+    else if( tab === 'graph' ) {
         body += row(t('height'), seg('look:height', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL'], ['auto', t('auto')]], look.height ?? 'auto'), { col: true });
         if( ctx.type === 'line' ) {
             body += row(t('line'), seg('look:mode', [['curves', t('curves')], ['lines', t('lines')], ['stepped', t('stepped')]], look.mode ?? 'curves'), { col: true });
@@ -258,7 +301,7 @@ function renderSettings(box, ctx)
         body += row(t('animations'), sw('cfg:animations', g('animations', true) !== false, t('animations')));
         body += row(t('unavailable'), sw('cfg:showUnavailable', g('showUnavailable', false) === true, t('unavailable')));
     }
-    else if( tab === 'time' ) {
+    else if( tab === 'time' && !card ) {
         body += row(t('range'), seg('cfg:defaultTimeRange', [['6h', '6 h'], ['12h', '12 h'], ['24h', '1 g'], ['48h', '2 g'], ['7d', '7 g'], ['30d', '30 g']], normRange(g('defaultTimeRange', '24'))), { col: true });
         body += row(t('quick'), sw('cfg:quickRanges', g('quickRanges', true) !== false, t('quick')));
         body += row(t('refresh'), sw('cfg:refresh.automatic', g('refresh.automatic', true) !== false, t('refresh')));
@@ -299,7 +342,8 @@ function renderSettings(box, ctx)
         body += row(t('ex_list'), list.length ? `<div class="hec-chiplist">${list.map(k => `<button data-set="ex:${esc(k)}" data-v="false" title="${esc(t('ex_remove'))}">${esc(k)} <span aria-hidden="true">×</span></button>`).join('')}</div>` : `<span class="hint">${esc(t('ex_none'))}</span>`, { col: true });
     }
 
-    const tabs = [['graph', t('tab_graph')], ['time', t('tab_time')], ['tools', t('tab_tools')], ['cost', t('tab_cost')], ['exclude', t('tab_exclude')]];
+    const tabs = [['graph', t('tab_graph')], ['time', t('tab_time')], ['tools', t('tab_tools')], ['cost', t('tab_cost')]];
+    if( !card ) tabs.push(['exclude', t('tab_exclude')]);
     box.innerHTML =
         `<div class="hec-set-head"><div><b>${esc(t('title'))}</b><small>${esc(t('saved'))}</small></div><button class="hec-set-x" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">×</button></div>` +
         `<div class="hec-tabs" role="tablist">` + tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${esc(l)}</button>`).join('') + '</div>' +
@@ -309,14 +353,15 @@ function renderSettings(box, ctx)
     box.querySelector('.hec-set-x').onclick = () => toggleSettings(ctx);
     box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { settingsState.tab = b.dataset.tab; renderSettings(box, ctx); box.querySelector('.hec-tabs [aria-selected="true"]')?.focus(); });
     box.querySelector('.hec-reset').onclick = () => {
-        try { window.localStorage.removeItem(KEY); } catch( e ) {}
-        saveLook({});
+        try { window.localStorage.removeItem(ctx.key ?? KEY); } catch( e ) {}
+        if( !card ) saveLook({});
         settingsState.reopen = Date.now();
+        settingsState.reopenKey = ctx.key ?? KEY;
         ctx.onConfig();
     };
     box.querySelector('.hec-copy').onclick = (ev) => {
         const b = ev.currentTarget;
-        const txt = exportYaml(ctx.yaml);
+        const txt = exportYaml(ctx.yaml, ctx);
         const done = () => { b.textContent = t('copied') + ' ✓'; setTimeout(() => b.textContent = t('copy'), 1800); };
         if( navigator.clipboard?.writeText ) navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
         else fallbackCopy(txt, done);
@@ -325,6 +370,7 @@ function renderSettings(box, ctx)
     box.querySelectorAll('button[data-set]').forEach(b => b.onclick = () => change(b.dataset.set, JSON.parse(b.dataset.v), box, ctx));
     box.querySelectorAll('input.hec-sw').forEach(i => i.onchange = () => change(i.dataset.set, i.checked, box, ctx));
     box.querySelectorAll('input.hec-in').forEach(i => i.onchange = () => {
+        if( i.dataset.kind === 'text' ) { change(i.dataset.set, i.value.trim() || null, box, ctx); return; }
         const s = i.value.trim().replace(',', '.');
         const v = ( s === '' ) ? null : ( s.includes('.') && isNaN(Number(s)) ) ? i.value.trim() : Number(s);
         if( v !== null && typeof v === 'number' && !isFinite(v) ) return;
@@ -362,19 +408,21 @@ function change(set, v, box, ctx)
         return;
     }
 
-    const s = readSettings();
+    const s = readSettings(ctx.key ?? KEY);
     if( kind === 'ex' ) {
         setPath(s, 'exclude', { ...( s.exclude ?? {} ), [path]: v });
     } else {
         let val = v;
-        if( path === 'uiLayout.toolbar' || path === 'uiLayout.interval' ) val = v ? 'show' : 'hide';
+        if( typeof v === 'boolean' && ( path === 'uiLayout.toolbar' || path === 'uiLayout.interval' ) ) val = v ? 'show' : 'hide';
+        if( path === 'header' && typeof v === 'boolean' ) val = v ? null : 'hide';
         if( path === 'events' ) val = { enabled: !!v };
         if( path === 'compare.color' && !v ) val = null;
         setPath(s, path, val);
     }
     // null removes the choice so the YAML value (or the default) applies again
     const clean = (o) => { for( const k in o ) { if( o[k] === null ) delete o[k]; else if( isObj(o[k]) ) { clean(o[k]); if( !Object.keys(o[k]).length ) delete o[k]; } } return o; };
-    saveSettings(clean(s));
+    saveSettings(clean(s), ctx.key ?? KEY);
     settingsState.reopen = Date.now();
+    settingsState.reopenKey = ctx.key ?? KEY;
     ctx.onConfig();
 }

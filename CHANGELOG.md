@@ -3,6 +3,10 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.67] - 2026-12-12
+### Added
+- **Settings on the dashboard card**: the sliders button in the toolbar opens the same settings box as the more info dialog, with Graph (title, line and bar graph heights, line style and thickness, theme, decimals, legend, timeline names…), Time (range when opening, toolbar and search position, live updates…), Tools and Cost tabs. Saved on the device for each card, over the YAML; "Copy YAML" copies the whole card configuration.
+
 ## [v1.0.66] - 2026-12-12
 ### Added
 - **Settings in the more info dialog** (sliders button): all the options of the dialog can be set from the dialog, in five tabs: Graph, Time, Tools, Cost and Hide. Changes apply at once, are saved on the device on top of the `infoPanel` YAML and can be changed again at any time. "Reset all" goes back to the YAML, "Copy YAML" copies the resulting `infoPanel` block.

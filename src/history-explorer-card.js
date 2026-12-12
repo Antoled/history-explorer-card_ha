@@ -8,6 +8,7 @@ import "../deps/FileSaver.js"
 import { vertline_plugin } from "./history-chart-vline.js";
 import { minmax_plugin, reveal_plugin, startReveal } from "./history-chart-minmax.js";
 import { ICONS, svgString, CARD_STYLE, chipsHtml, createMinMax } from "./history-ui.js";
+import { SETTINGS_STYLE, settingsState, toggleSettings, effectiveConfig, cardSettingsKey } from "./history-panel-settings.js";
 import { initCompare, updateCompare } from "./history-compare.js";
 import { exportImage } from "./history-export-image.js";
 import { overlay_plugin } from "./history-chart-overlay.js";
@@ -23,7 +24,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.66';
+const Version = '1.0.67';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1382,6 +1383,7 @@ export class HistoryCardState {
 
     buildChartData(result)
     {
+        if( this.dead ) return;
         let m_now = moment();
         let m_start = moment(this.startTime);
         let m_end = moment(this.endTime);
@@ -1920,6 +1922,7 @@ export class HistoryCardState {
 
     updateHistory()
     {
+        if( this.dead ) return;
         if( this.tid ) {
             clearTimeout(this.tid);
             this.tid = 0;
@@ -3104,6 +3107,7 @@ export class HistoryCardState {
 
         if( timeline ) html += `
             <div id="dr_${i}" class="hec-group" ${groupStyle}>
+                ${this.widget ? '' : `<button id="bs_${i}" class="hec-icon" aria-expanded="false" aria-label="${this.settingsLabel()}" title="${this.settingsLabel()}">${svgString(ICONS.tune)}</button>`}
                 <button id="bu_${i}" class="hec-icon" aria-label="${i18n('ui.tools.zoom_back')}" title="${i18n('ui.tools.zoom_back')}" hidden>${svgString(ICONS.back)}</button>
                 <button id="bz_${i}" class="hec-icon" aria-label="Zoom" aria-pressed="false" title="${i18n('ui.tools.zoom_area')}">${svgString(ICONS.zoom)}</button>
                 <button id="b${invertZoom ? 5 : 4}_${i}" class="hec-icon" aria-label="Zoom out">${svgString(ICONS.minus)}</button>
@@ -3119,6 +3123,11 @@ export class HistoryCardState {
         if( sticky ) html += `</div>`;
 
         return html;
+    }
+
+    settingsLabel()
+    {
+        return ( i18n('ui.tools.look') === 'Aspetto' ) ? 'Impostazioni' : 'Settings';
     }
 
     graphHtml(gid, type, h, intervalSel, closable)
@@ -3203,6 +3212,7 @@ export class HistoryCardState {
 
     resize()
     {
+        if( this.dead ) return;
         const w = this._this.querySelector('#maincard').clientWidth;
 
         if( Math.abs(this.lastWidth - w) > 2 ) {
@@ -3273,9 +3283,9 @@ export class HistoryCardState {
 
             this.ui.darkMode = (this._hass.selectedTheme && this._hass.selectedTheme.dark) || (this._hass.themes && this._hass.themes.darkMode);
             this.ui.darkMode |= bgcol && bgcol.length == 4 && (((+bgcol[1]) + (+bgcol[2]) + (+bgcol[3])) / 3 <= 100);
-            if( this._this.config.uimode ) {
-                if( this._this.config.uimode === 'dark' ) this.ui.darkMode = true; else
-                if( this._this.config.uimode === 'light' ) this.ui.darkMode = false;
+            if( (this._this.cfg ?? this._this.config).uimode ) {
+                if( (this._this.cfg ?? this._this.config).uimode === 'dark' ) this.ui.darkMode = true; else
+                if( (this._this.cfg ?? this._this.config).uimode === 'light' ) this.ui.darkMode = false;
             }
 
             if( this.pconfig.modernStyle ) {
@@ -3283,9 +3293,9 @@ export class HistoryCardState {
                 this.stateColorsDark = { ...stateColorsDark, ...modernStateColorsDark };
             }
 
-            this.pconfig.graphLabelColor = parseColor(this._this.config.uiColors?.labels ?? (this.ui.darkMode ? '#9b9b9b' : '#333'));
-            this.pconfig.graphGridColor  = parseColor(this._this.config.uiColors?.gridlines ?? (this.ui.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"));
-            this.pconfig.cursorLineColor = parseColor(this._this.config.uiColors?.cursorline ?? this.pconfig.graphGridColor);
+            this.pconfig.graphLabelColor = parseColor((this._this.cfg ?? this._this.config).uiColors?.labels ?? (this.ui.darkMode ? '#9b9b9b' : '#333'));
+            this.pconfig.graphGridColor  = parseColor((this._this.cfg ?? this._this.config).uiColors?.gridlines ?? (this.ui.darkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)"));
+            this.pconfig.cursorLineColor = parseColor((this._this.cfg ?? this._this.config).uiColors?.cursorline ?? this.pconfig.graphGridColor);
 
             this.pconfig.nextDefaultColor = 0;
 
@@ -3347,13 +3357,17 @@ export class HistoryCardState {
             // Register observer to resize the graphs whenever the maincard dimensions change
             let ro = new ResizeObserver(entries => { this.resize(); });
             ro.observe(this._this.querySelector('#maincard'));
+            this.hecRo = ro;
 
             // Update the info panel config in the browser local storage to sync with the YAML
             this.writeInfoPanelConfig();
 
             // Set auto refresh interval, if any
             if( this.pconfig.refreshInterval )
-                setInterval(this.refresh.bind(this), this.pconfig.refreshInterval * 1000);
+                this.refreshTimer = setInterval(this.refresh.bind(this), this.pconfig.refreshInterval * 1000);
+
+            // Settings button of the card
+            this._this.hecWireSettings?.(this);
 
         }
     }
@@ -3881,7 +3895,9 @@ class HistoryExplorerCard extends HTMLElement
 
     InitWithConfig(hass)
     {
-        const config = this.config;
+        // Settings chosen in the card (saved on the device) go over the YAML
+        const config = this.config.hecWidget ? this.config : effectiveConfig(this.config, cardSettingsKey(this.config.cardName));
+        this.cfg = config;
 
         if( !this.instance )
             this.instance = new HistoryCardState();
@@ -4007,7 +4023,7 @@ class HistoryExplorerCard extends HTMLElement
 
         // Header
         let html = `
-            ${this.instance.pconfig.modernStyle ? `<style>${CARD_STYLE}${this.instance.widget ? WIDGET_STYLE : ''}</style>` : ''}
+            ${this.instance.pconfig.modernStyle ? `<style>${CARD_STYLE}${this.instance.widget ? WIDGET_STYLE : SETTINGS_STYLE}</style>` : ''}
             <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}"${this.instance.widget ? ` class="hec-widget${this.instance.widget.spark ? ' spark' : ''}"` : ''}>
             ${this.instance.widget ? widgetHeaderHtml(this.instance) : ''}
             ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, optionStyle, inputStyle, invertZoom, 0)}
@@ -4050,6 +4066,47 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.ui.spinOverlay.style = 'position:fixed;display:block;width:100%;height:100%;top:0;left:0;right:0;bottom:0;background-color:rgba(0,0,0,0.5);z-index:2;backdrop-filter:blur(5px)';
         this.instance.ui.spinOverlay.innerHTML = `<svg width="38" height="38" viewBox="0 0 38 38" stroke="#fff" style="position:fixed;left:calc(50% - 20px);top:calc(50% - 20px);"><g fill="none" fill-rule="evenodd"><g transform="translate(1 1)" stroke-width="2"><circle stroke-opacity="0.5" cx="18" cy="18" r="18"/><path d="M36 18c0-9.94-8.06-18-18-18"><animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="1s" repeatCount="indefinite"/></path></g></g></svg>`;
 
+    }
+
+    // Settings button: opens the settings box over the graphs
+    hecWireSettings(inst)
+    {
+        if( inst.widget ) return;
+        const key = cardSettingsKey(this.config.cardName);
+        const ctx = () => ({
+            mode: 'card', key,
+            host: this.querySelector('#maincard'),
+            before: this.querySelector('#graphlist'),
+            button: this.querySelector('#bs_0') ?? this.querySelector('#bs_1'),
+            yaml: this.config,
+            hass: inst._hass,
+            onLook: () => {},
+            onConfig: () => this.hecRebuild()
+        });
+        for( const i of [0, 1] ) this.querySelector(`#bs_${i}`)?.addEventListener('click', () => toggleSettings(ctx()));
+        if( Date.now() - settingsState.reopen < 4000 && settingsState.reopenKey === key ) {
+            settingsState.reopen = 0;
+            toggleSettings(ctx(), true);
+        }
+    }
+
+    // Build the card again with the new settings
+    hecRebuild()
+    {
+        const inst = this.instance;
+        if( !inst ) return;
+        const hass = inst._hass;
+        inst.dead = true;
+        clearInterval(inst.iid);
+        clearInterval(inst.refreshTimer);
+        clearTimeout(inst.tid);
+        if( inst.events ) clearTimeout(inst.events.tid);
+        inst.hecRo?.disconnect();
+        for( const g of inst.graphs ?? [] ) { g.heat?.ro?.disconnect?.(); try { g.chart.destroy(); } catch( e ) {} }
+        inst.graphs = [];
+        this.instance = null;
+        this.configSet = true;
+        this.hass = hass;
     }
 
     // The height of your card. Home Assistant uses this to automatically distribute all cards over the available columns.
