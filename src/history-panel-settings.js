@@ -7,6 +7,7 @@ import { readLook, saveLook, LOOK_COLORS } from "./history-panel-look.js";
 import { getLanguage } from "./languages.js";
 
 const KEY = 'history-explorer-panel-settings';
+const HEC_VERSION = '1.0.67';
 
 export const settingsState = { open: false, reopen: 0, tab: 'graph' };
 
@@ -345,7 +346,7 @@ function renderSettings(box, ctx)
     const tabs = [['graph', t('tab_graph')], ['time', t('tab_time')], ['tools', t('tab_tools')], ['cost', t('tab_cost')]];
     if( !card ) tabs.push(['exclude', t('tab_exclude')]);
     box.innerHTML =
-        `<div class="hec-set-head"><div><b>${esc(t('title'))}</b><small>${esc(t('saved'))}</small></div><button class="hec-set-x" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">×</button></div>` +
+        `<div class="hec-set-head"><div><b>${esc(t('title'))}</b><small>${esc(t('saved'))} · v${HEC_VERSION}</small></div><button class="hec-set-x" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">×</button></div>` +
         `<div class="hec-tabs" role="tablist">` + tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${esc(l)}</button>`).join('') + '</div>' +
         `<div class="hec-set-body" role="tabpanel">${body}</div>` +
         `<div class="hec-set-foot"><button class="hec-reset">${esc(t('reset'))}</button><button class="hec-copy">${esc(t('copy'))}</button></div>`;
