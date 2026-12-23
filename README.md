@@ -18,6 +18,7 @@ This repository is a maintained fork of [alexarch21/history-explorer-card](https
 - **Zoom to an area** by dragging across a graph, with a button to go back to the previous zoom.
 - **Export as image (PNG)** from the card menu or the more info dialog.
 - **Italian translation**, and a short reveal animation when a graph first loads.
+- **New in 1.0.68**: line graphs **keep the value until it changes**: a sensor that stays at 0 for an hour is drawn flat at 0 with a straight jump, not as a slope to the next value (`lineHold: auto`, `always` or `never`, also in the settings box).
 - **New in 1.0.67**: the **settings button** is now also on the dashboard card (sliders icon in the toolbar): title, graph heights, line style, theme, toolbar and search position, time range, tools and energy cost, without YAML.
 - **New in 1.0.66**: **Settings in the more info dialog**: every option of the dialog can now be set from the dialog itself, without YAML (graph, time range, tools, energy cost, hidden entities), and changed again at any time.
 - **New in 1.0.65**: bigger graph in the more info dialog (it grows with the screen height) and an **Appearance** button (palette) to choose the graph height, line style, thickness, fill and colour, saved on each device.
@@ -550,6 +551,7 @@ refresh:
 # Lines, axes and labels
 # ---------------------------------------------------------------------------------------
 lineMode: curves                  # curves, lines or stepped
+lineHold: auto                    # keep the value until the next change: auto (long gaps and 0), always or never
 lineWidth: 2.0
 lineGraphHeight: 250
 barGraphHeight: 150

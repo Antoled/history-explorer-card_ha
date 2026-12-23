@@ -3,6 +3,10 @@
 Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
+## [v1.0.68] - 2026-12-23
+### Changed
+- **Line graphs keep the value until it changes.** Sensors only report when their value changes, so a long gap was drawn as a slope: a boiler at 0 W for an hour looked like it was slowly rising to 1250 W. Now the value is held and the line jumps at the change. `lineHold: auto` (default) does this across long gaps (more than 3 times the usual interval and at least 5 minutes) and whenever the value goes to or comes from 0. `always` holds every value, `never` keeps the old look. It can also be set per entity (`hold:`), and in the Graph tab of the settings box.
+
 ## [v1.0.67] - 2026-12-12
 ### Added
 - **Settings on the dashboard card**: the sliders button in the toolbar opens the same settings box as the more info dialog, with Graph (title, line and bar graph heights, line style and thickness, theme, decimals, legend, timeline names…), Time (range when opening, toolbar and search position, live updates…), Tools and Cost tabs. Saved on the device for each card, over the YAML; "Copy YAML" copies the whole card configuration.

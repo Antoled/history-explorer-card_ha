@@ -7,7 +7,7 @@ import { readLook, saveLook, LOOK_COLORS } from "./history-panel-look.js";
 import { getLanguage } from "./languages.js";
 
 const KEY = 'history-explorer-panel-settings';
-const HEC_VERSION = '1.0.67';
+const HEC_VERSION = '1.0.68';
 
 export const settingsState = { open: false, reopen: 0, tab: 'graph' };
 
@@ -32,7 +32,8 @@ const TEXT = {
         reset: 'Reset all', copy: 'Copy YAML', copied: 'Copied', reopen: 'Close and reopen the dialog to see the standard graph.',
         saved: 'Saved on this device',
         card_title: 'Title', show_title: 'Show the title', line_height: 'Height of line graphs', bar_height: 'Height of bar graphs',
-        legend: 'Legend', labels: 'Names next to timelines', toolbar_pos: 'Toolbar', selector: 'Entity search', top: 'Top', bottom: 'Bottom', both: 'Both', hidden: 'Hidden'
+        legend: 'Legend', labels: 'Names next to timelines', toolbar_pos: 'Toolbar', selector: 'Entity search', top: 'Top', bottom: 'Bottom', both: 'Both', hidden: 'Hidden',
+        hold: 'Keep the value until it changes', hold_hint: 'Auto: across long gaps and when the value goes to 0', always: 'Always', never: 'Never'
     },
     it: {
         title: 'Impostazioni', close: 'Chiudi',
@@ -54,7 +55,8 @@ const TEXT = {
         reset: 'Ripristina tutto', copy: 'Copia YAML', copied: 'Copiato', reopen: 'Chiudi e riapri la finestra per vedere il grafico standard.',
         saved: 'Salvato su questo dispositivo',
         card_title: 'Titolo', show_title: 'Mostra il titolo', line_height: 'Altezza dei grafici a linee', bar_height: 'Altezza dei grafici a barre',
-        legend: 'Legenda', labels: 'Nomi accanto alle timeline', toolbar_pos: 'Barra degli strumenti', selector: 'Ricerca entità', top: 'Sopra', bottom: 'Sotto', both: 'Entrambe', hidden: 'Nascosta'
+        legend: 'Legenda', labels: 'Nomi accanto alle timeline', toolbar_pos: 'Barra degli strumenti', selector: 'Ricerca entità', top: 'Sopra', bottom: 'Sotto', both: 'Entrambe', hidden: 'Nascosta',
+        hold: 'Mantieni il valore fino al cambio', hold_hint: 'Auto: nei buchi lunghi e quando il valore va a 0', always: 'Sempre', never: 'Mai'
     }
 };
 
@@ -264,6 +266,7 @@ function renderSettings(box, ctx)
         body += row(t('line_height'), seg('cfg:lineGraphHeight', [[150, 'S'], [250, 'M'], [350, 'L'], [450, 'XL']], Number(g('lineGraphHeight', 250))), { col: true });
         body += row(t('bar_height'), seg('cfg:barGraphHeight', [[100, 'S'], [150, 'M'], [220, 'L'], [300, 'XL']], Number(g('barGraphHeight', 150))), { col: true });
         body += row(t('line'), seg('cfg:lineMode', [['curves', t('curves')], ['lines', t('lines')], ['stepped', t('stepped')]], g('lineMode', 'curves')), { col: true });
+        body += row(t('hold'), seg('cfg:lineHold', [['auto', t('auto')], ['always', t('always')], ['never', t('never')]], g('lineHold', 'auto')), { col: true, hint: t('hold_hint') });
         body += row(t('width'), seg('cfg:lineWidth', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], Number(g('lineWidth', 2))));
         body += row(t('theme'), seg('cfg:uimode', [['auto', t('auto')], ['light', t('light')], ['dark', t('dark')]], g('uimode', 'auto')));
         body += row(t('decimals'), seg('cfg:rounding', [[0, '0'], [1, '1'], [2, '2'], [3, '3']], Number(g('rounding', 2))));
@@ -289,6 +292,7 @@ function renderSettings(box, ctx)
         body += row(t('height'), seg('look:height', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL'], ['auto', t('auto')]], look.height ?? 'auto'), { col: true });
         if( ctx.type === 'line' ) {
             body += row(t('line'), seg('look:mode', [['curves', t('curves')], ['lines', t('lines')], ['stepped', t('stepped')]], look.mode ?? 'curves'), { col: true });
+            body += row(t('hold'), seg('cfg:lineHold', [['auto', t('auto')], ['always', t('always')], ['never', t('never')]], g('lineHold', 'auto')), { col: true, hint: t('hold_hint') });
             body += row(t('width'), seg('look:width', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], look.width ?? 2));
             body += row(t('fill'), sw('look:fill', look.fill !== false, t('fill')));
         }

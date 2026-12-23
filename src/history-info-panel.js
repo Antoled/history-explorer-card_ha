@@ -161,6 +161,7 @@ function hecHookInfoPanel()
 
             entities[0].width = entityOptions?.width ?? 2;
             entities[0].lineMode = entityOptions?.lineMode;
+            entities[0].hold = entityOptions?.hold;
             entities[0].scale = entityOptions?.scale;
 
             if( type == 'bar' ) {
@@ -247,6 +248,7 @@ function hecHookInfoPanel()
             instance.pconfig.decimation =             config.decimation;
             instance.pconfig.roundingPrecision =      config.rounding || 2;
             instance.pconfig.defaultLineMode =        config.lineMode ?? 'lines';
+            instance.pconfig.lineHold =               config.lineHold ?? 'auto';
             instance.pconfig.defaultLineWidth =       config.lineWidth ?? 2.0;
             instance.pconfig.showUnavailable =        config.showUnavailable ?? false;
             instance.pconfig.showCurrentValues =      false;

@@ -24,7 +24,7 @@ import "./history-info-panel.js"
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
 
-const Version = '1.0.67';
+const Version = '1.0.68';
 
 export const isMobile = ( navigator.appVersion.indexOf("Mobi") > -1 ) || ( navigator.userAgent.indexOf("HomeAssistant") > -1 );
 
@@ -1381,6 +1381,29 @@ export class HistoryCardState {
         return { s, bcol };
     }
 
+    // Insert a point just before each change that holds the previous value. 'auto' does it only across
+    // long gaps (more than 3 times the usual interval, at least 5 minutes) or when one of the values is 0.
+    holdValues(s, always)
+    {
+        if( s.length < 2 ) return s;
+        const t = s.map(p => moment(p.x).valueOf());
+        let median = 0;
+        if( !always ) {
+            const gaps = [];
+            for( let i = 1; i < t.length; i++ ) if( t[i] > t[i-1] ) gaps.push(t[i] - t[i-1]);
+            gaps.sort((a, b) => a - b);
+            median = gaps.length ? gaps[gaps.length >> 1] : 0;
+        }
+        const out = [ s[0] ];
+        for( let i = 1; i < s.length; i++ ) {
+            const gap = t[i] - t[i-1], a = Number(s[i-1].y), b = Number(s[i].y);
+            if( a !== b && gap > 2000 && ( always || ( gap > 60000 && ( a === 0 || b === 0 ) ) || ( gap > 300000 && gap > 3 * median ) ) )
+                out.push({ x: moment(t[i] - 1000), y: s[i-1].y });
+            out.push(s[i]);
+        }
+        return out;
+    }
+
     buildChartData(result)
     {
         if( this.dead ) return;
@@ -1466,6 +1489,11 @@ export class HistoryCardState {
                             const state = this.process(result[id][n-1].state, process);
                             if( isDataValid(state) ) s.push({ x: m_now, y: state * scale});
                         }
+
+                        // Sensors report only when the value changes: keep the value until the next one
+                        // instead of drawing a ramp across a long gap (e.g. 0 W for an hour, then 1200 W)
+                        const hold = g.entities[j].hold ?? this.pconfig.lineHold ?? 'auto';
+                        if( hold !== 'never' && ( g.entities[j].lineMode || this.pconfig.defaultLineMode ) !== 'stepped' ) s = this.holdValues(s, hold === 'always');
 
                     } else if( g.type == 'bar' && n > 0 ) {
 
@@ -3947,6 +3975,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.decimation =             config.decimation;
         this.instance.pconfig.roundingPrecision =      config.rounding || 2;
         this.instance.pconfig.defaultLineMode =        config.lineMode;
+        this.instance.pconfig.lineHold =               config.lineHold ?? 'auto';
         this.instance.pconfig.defaultLineWidth =       config.lineWidth ?? 2.0;
         this.instance.pconfig.modernStyle =            config.uiLayout?.style !== 'classic';
         this.instance.pconfig.minMaxEnabled =          config.minMax?.enabled !== false;
